@@ -1444,6 +1444,18 @@ class _DatTruocFormSheetState extends ConsumerState<DatTruocFormSheet> {
   Widget _phanLap() {
     const tenThu = {1: 'T2', 2: 'T3', 3: 'T4', 4: 'T5', 5: 'T6', 6: 'T7', 7: 'CN'};
     final buoi = _buoi;
+    // báo sớm trùng giờ cho MỌI buổi (khung giờ ở trên chỉ xét ngày đầu); lỗi mạng thì thôi, máy chủ vẫn kiểm
+    final trung = !_lap || buoi.isEmpty || buoi.length > 120
+        ? const <(DateTime, DatTruoc)>[]
+        : buoiTrung(
+            buoi,
+            _phut,
+            ref.watch(luotDatCuaBanProvider(
+                    (ban: widget.ban.id, tu: buoi.first, den: buoi.last.add(Duration(minutes: _phut))))).value ??
+                const <DatTruoc>[],
+            widget.ban.id,
+          );
+    final ngayTrung = {for (final t in trung) t.$1};
     Widget nutDen(String nhan, DateTime d) {
       final chon = _denNgay != null && _denNgay!.year == d.year && _denNgay!.month == d.month && _denNgay!.day == d.day;
       return ChoiceChip(
@@ -1549,10 +1561,11 @@ class _DatTruocFormSheetState extends ConsumerState<DatTruocFormSheet> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: _kNavy.withValues(alpha: 0.06),
+                    color: ngayTrung.contains(b) ? _kRed.withValues(alpha: 0.12) : _kNavy.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text('${tenThu[b.weekday]} ${_ngayNgan(b)}', style: _chu(11.5, FontWeight.w700)),
+                  child: Text('${tenThu[b.weekday]} ${_ngayNgan(b)}',
+                      style: _chu(11.5, FontWeight.w700, ngayTrung.contains(b) ? _kRed : _kNavy)),
                 ),
               if (buoi.length > 6)
                 Padding(
@@ -1561,6 +1574,24 @@ class _DatTruocFormSheetState extends ConsumerState<DatTruocFormSheet> {
                 ),
             ],
           ),
+          if (trung.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.warning_amber_rounded, size: 16, color: _kRed),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    '${trung.length} buổi trùng giờ: '
+                    '${trung.take(3).map((t) => '${tenThu[t.$1.weekday]} ${_ngayNgan(t.$1)} (${t.$2.tenKhach})').join(', ')}'
+                    '${trung.length > 3 ? '…' : ''} · lúc đặt app hỏi bỏ qua các buổi này',
+                    style: _chu(12, FontWeight.w700, _kRed),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ],
     );

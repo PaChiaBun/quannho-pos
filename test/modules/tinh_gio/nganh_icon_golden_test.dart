@@ -587,6 +587,11 @@ void main() {
           // Anh Nam: 3 lượt + 1 lượt huỷ (không tính)
           luotDatCuaKhachProvider.overrideWith((ref, id) async =>
               [luot('n1', 'Anh Nam', 8, 9, 'da_nhan'), luot('n2', 'Anh Nam', 9, 10, 'da_nhan'), luot('n3', 'Anh Nam', 10, 11, 'khong_den'), luot('n4', 'Anh Nam', 11, 12, 'huy')]),
+          // lịch cố định: buổi tuần thứ ba (18/12) trùng CLB Cầu lông 20:30–21:30
+          luotDatCuaBanProvider.overrideWith((ref, k) async => [
+                DatTruoc(id: 'c', tableId: 's1', tenKhach: 'CLB Cầu lông', gioTu: DateTime(2030, 12, 18, 20, 30),
+                    gioDen: DateTime(2030, 12, 18, 21, 30), trangThai: 'da_dat', createdAt: DateTime(2030, 11, 29)),
+              ]),
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
@@ -701,7 +706,7 @@ void main() {
 
   testWidgets('hộp đặt đã điền: khách quen, trùng giờ, cọc, lặp tuần', (tester) async {
     await _napPhong();
-    tester.view.physicalSize = const Size(360, 1400);
+    tester.view.physicalSize = const Size(360, 1640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     var trung = '';
@@ -732,6 +737,8 @@ void main() {
     expect(find.textContaining('4 buổi · T4 · 20:00–22:00'), findsOneWidget);
     expect(find.text('Tạm tính 4 buổi · 1.600.000 đ · cọc 200.000 đ'), findsOneWidget);
     expect(find.text('Đặt 4 buổi · nhận cọc 200.000 đ'), findsOneWidget);
+    expect(find.text('1 buổi trùng giờ: T4 18/12 (CLB Cầu lông) · lúc đặt app hỏi bỏ qua các buổi này'), findsOneWidget,
+        reason: 'báo trùng cả buổi sau, không chỉ ngày đầu');
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/dat_dien_360.png'));
   });
 

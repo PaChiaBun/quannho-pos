@@ -78,6 +78,15 @@ void main() {
       expect(luotDatTrung(ds, 'b1', t.add(const Duration(hours: 2)), t.add(const Duration(hours: 3))), isNull);
       expect(luotDatTrung(ds, 'b1', t, t.add(const Duration(hours: 1)), boQuaId: 'a'), isNull);
     });
+    test('lịch cố định: xét mọi buổi, không chỉ buổi đầu', () {
+      final tuan3 = t.add(const Duration(days: 14, minutes: 30));
+      final ds = [dat('lan', tu: tuan3), dat('huy', tu: t.add(const Duration(days: 7)), tt: 'huy')];
+      final buoi = [for (var i = 0; i < 4; i++) t.add(Duration(days: 7 * i))];
+      final ra = buoiTrung(buoi, 60, ds, 'b1');
+      expect(ra.map((x) => x.$1), [buoi[2]], reason: 'buổi 2 trùng lượt đã huỷ: bỏ qua');
+      expect(ra.single.$2.id, 'lan');
+      expect(buoiTrung(buoi, 30, ds, 'b1'), isEmpty, reason: 'buổi 30 phút kết thúc đúng lúc khách kia vào');
+    });
   });
 
   test('đọc dòng từ máy chủ, đổi sang giờ của máy', () {

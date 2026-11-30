@@ -183,12 +183,12 @@ BEGIN
   PERFORM public._gg_as('admin');
   SELECT * INTO v_dong FROM public.ban_session_items WHERE session_id = P2 AND gio_tu IS NOT NULL ORDER BY gio_tu LIMIT 1;
   PERFORM public._gg_ok((j->>'success')::boolean AND v_dong.subtotal = 100000
-    AND (SELECT goi_phut = 80 AND goi_gia = 0 AND table_id = T3::uuid FROM public.ban_sessions WHERE id = P2),
-    'G13 chuyển bàn sau 40 phút: bàn cũ 100.000, bàn mới còn gói 80 phút giá 0 — ' || j::text);
+    AND (SELECT goi_phut = 81 AND goi_gia = 0 AND table_id = T3::uuid FROM public.ban_sessions WHERE id = P2),
+    'G13 chuyển bàn sau 39 phút 30 giây: bàn cũ 100.000, bàn mới còn gói 81 phút giá 0 (trừ phút chơi trọn, 30/11) — ' || j::text);
   UPDATE public.ban_sessions SET gio_bat_dau = clock_timestamp() - interval '199 minutes 30 seconds' WHERE id = P2;
   j := public.qn_tinh_gio_ghi_dong_v1(S, P2);
-  PERFORM public._gg_ok((j->>'thanh_tien')::numeric = 120000 AND (j->>'ten') LIKE '% · chơi 3 giờ 20 phút · phần còn của gói 1 giờ 20 phút + 2 giờ × 60.000 đ/giờ',
-    'G13b bàn mới (tối thiểu 180): 200 phút, gói còn 80 → lố 120 phút = 120.000 — ' || (j->>'ten'));
+  PERFORM public._gg_ok((j->>'thanh_tien')::numeric = 119000 AND (j->>'ten') LIKE '% · chơi 3 giờ 20 phút · phần còn của gói 1 giờ 21 phút + 1 giờ 59 phút × 60.000 đ/giờ',
+    'G13b bàn mới (tối thiểu 180): 200 phút, gói còn 81 → lố 119 phút = 119.000 — ' || (j->>'ten'));
 
   -- ── QC 28/11: đổi gói sau khi đã chốt giờ thì dòng tiền giờ được chốt lại ─────────────────────
   IF to_regproc('public.qn_tinh_gio_ghi_lai_neu_da_chot_v1') IS NOT NULL THEN

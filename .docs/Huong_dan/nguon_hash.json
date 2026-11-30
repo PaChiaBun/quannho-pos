@@ -207,8 +207,8 @@
     },
     "tinh-gio.md": {
       "lib/modules/tinh_gio/bao_cao_tinh_gio.dart": "5a4cd4b9785c334a",
-      "lib/modules/tinh_gio/dat_truoc.dart": "75cc77e8d9181407",
-      "lib/modules/tinh_gio/dat_truoc_ui.dart": "52497af2a06b02d6",
+      "lib/modules/tinh_gio/dat_truoc.dart": "8e570bf8c3f93214",
+      "lib/modules/tinh_gio/dat_truoc_ui.dart": "7c55c46eff14e00e",
       "lib/modules/tinh_gio/gia_gio_ui.dart": "b81d9523d30b7b7c",
       "lib/modules/tinh_gio/goi_gio_ui.dart": "b6e2c47b22421a51",
       "lib/modules/tinh_gio/loai_hinh.dart": "835a9ccf1f76d2d8",

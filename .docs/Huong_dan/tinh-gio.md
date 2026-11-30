@@ -94,7 +94,7 @@ Chọn gói cho khách đang chơi:
 
 Hoá đơn và phiếu tạm tính của bàn có cọc in thêm "Đã cọc (ví khách)" và "CÒN PHẢI TRẢ"; mã QR chuyển khoản trên đó lấy số còn phải trả.
 
-Tiền: khách về sớm vẫn trả đủ giá gói; chơi lố thì phần lố tính theo giá giờ (có khung giá, ngày lễ, làm tròn). Dòng hoá đơn ghi ví dụ "chơi 2 giờ 17 phút · gói 2 giờ 100.000 đ + 17 phút × 60.000 đ/giờ". Ai có quyền thu tiền chọn gói được; **đổi hoặc bỏ** gói đã chọn cần Chủ quán / Quản lý. Sửa giá gói trong "Đặt giá giờ" không đổi gói của khách đang chơi. Chuyển bàn khi đang có gói: bàn cũ tính đủ giá gói, bàn mới dùng nốt phần gói còn lại (không tính tiền thêm, không áp "chơi tối thiểu" của bàn mới), hết phần còn mới tính theo giờ.
+Tiền: khách về sớm vẫn trả đủ giá gói; chơi lố thì phần lố tính theo giá giờ (có khung giá, ngày lễ, làm tròn). Dòng hoá đơn ghi ví dụ "chơi 2 giờ 17 phút · gói 2 giờ 100.000 đ + 17 phút × 60.000 đ/giờ". Ai có quyền thu tiền chọn gói được; **đổi hoặc bỏ** gói đã chọn cần Chủ quán / Quản lý. Sửa giá gói trong "Đặt giá giờ" không đổi gói của khách đang chơi. Chuyển bàn khi đang có gói: bàn cũ tính đủ giá gói, bàn mới dùng nốt phần gói còn lại (trừ số phút đã chơi trọn, ví dụ chơi 39 phút 30 giây với gói 2 giờ thì còn 81 phút; không tính tiền thêm, không áp "chơi tối thiểu" của bàn mới), hết phần còn mới tính theo giờ.
 
 ### Làm tròn theo block, chơi tối thiểu
 Quán muốn tính tròn mỗi 15 / 30 phút hoặc tối thiểu 1 giờ:
@@ -197,7 +197,7 @@ Khách thuê sân cố định, ví dụ thứ 3 và thứ 5 từ 18 giờ đế
 3. Chọn các thứ (bấm T2 … CN), chọn **"Đến ngày"**: **"4 tuần"**, **"8 tuần"**, **"Hết tháng này"**, **"Hết tháng sau"**, **"3 tháng"** hoặc bấm ngày để chọn trên lịch.
 4. Xem dòng đếm, ví dụ "8 buổi · T3, T5 · 18:00–20:00 · 03/12 → 26/12", và các buổi đầu bên dưới ("T3 03/12", "T5 05/12"…), rồi bấm **"Đặt 8 buổi"**. Có giá giờ thì trên nút ghi tạm tính cả lịch, ví dụ "Tạm tính 8 buổi · 960.000 đ".
 
-Có buổi trùng giờ với lượt đặt khác thì app hiện danh sách buổi trùng (ngày, giờ, trùng với khách nào): bấm **"Bỏ qua, đặt … buổi còn lại"** để đặt các buổi không trùng, hoặc **"Chọn lại"** để sửa. Tối đa 120 buổi một lần, trong vòng một năm. Trên lưới, buổi thuộc lịch cố định có biểu tượng hai mũi tên vòng.
+Ngay khi chọn thứ và ngày kết thúc, buổi nào trùng lượt đặt khác thì ô ngày của buổi đó chuyển đỏ và có dòng đỏ ví dụ "2 buổi trùng giờ: T4 10/12 (Chị Lan), …". Lúc bấm đặt, có buổi trùng giờ với lượt đặt khác thì app hiện danh sách buổi trùng (ngày, giờ, trùng với khách nào): bấm **"Bỏ qua, đặt … buổi còn lại"** để đặt các buổi không trùng, hoặc **"Chọn lại"** để sửa. Tối đa 120 buổi một lần, trong vòng một năm. Trên lưới, buổi thuộc lịch cố định có biểu tượng hai mũi tên vòng.
 
 Chạm một buổi thuộc lịch cố định, hộp ghi ví dụ "Lịch cố định · buổi 2/8 · T3, T5 · tới 26/12". Huỷ: **"Huỷ riêng buổi này"**, hoặc **"Huỷ buổi này và các buổi sau"** — app hỏi lại kèm số buổi sẽ huỷ và từ ngày nào tới ngày nào; buổi khách đã đến và các buổi trước giữ nguyên. Sửa giờ một buổi: chạm buổi đó → **"Sửa lượt đặt"**.
 

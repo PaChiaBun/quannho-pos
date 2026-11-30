@@ -402,7 +402,29 @@ class DatTruocRepository {
         .timeout(const Duration(seconds: 10));
     return rows.map(DatTruoc.fromMap).toList();
   }
+
+  /// Lượt đặt của một bàn chạm khoảng [tu]–[den] (báo sớm trùng giờ cho mọi buổi của lịch cố định).
+  Future<List<DatTruoc>> docCuaBan(String tableId, DateTime tu, DateTime den) async {
+    final storeId = await _storeId();
+    if (storeId == null) return const [];
+    final rows = await _sb
+        .from('ban_dat_truoc')
+        .select()
+        .eq('store_id', storeId)
+        .eq('table_id', tableId)
+        .lt('gio_tu', den.toUtc().toIso8601String())
+        .gt('gio_den', tu.toUtc().toIso8601String())
+        .timeout(const Duration(seconds: 10));
+    return rows.map(DatTruoc.fromMap).toList();
+  }
 }
+
+/// Các buổi trong [buoi] (mỗi buổi dài [phut]) trùng lượt còn hiệu lực của [tableId], kèm lượt bị trùng.
+/// Chỉ để báo sớm; lúc lưu máy chủ vẫn kiểm lại và hỏi bỏ qua các buổi trùng.
+List<(DateTime, DatTruoc)> buoiTrung(List<DateTime> buoi, int phut, Iterable<DatTruoc> ds, String tableId) => [
+      for (final b in buoi)
+        if (luotDatTrung(ds, tableId, b, b.add(Duration(minutes: phut))) case final d?) (b, d),
+    ];
 
 /// Khách của lượt đặt mà phiên bàn đã nhận và tiền cọc còn trong ví (màn thu tiền bàn).
 class CocCuaPhien {
@@ -427,6 +449,13 @@ final datTruocRepositoryProvider = Provider<DatTruocRepository>((ref) => DatTruo
 /// Lượt đặt của một khách hàng (hồ sơ khách).
 final luotDatCuaKhachProvider = FutureProvider.autoDispose.family<List<DatTruoc>, String>((ref, customerId) {
   return ref.read(datTruocRepositoryProvider).docCuaKhach(customerId);
+});
+
+/// Lượt đặt của một bàn trong một khoảng (hộp đặt lịch cố định: báo trùng cho mọi buổi).
+final luotDatCuaBanProvider =
+    FutureProvider.autoDispose.family<List<DatTruoc>, ({String ban, DateTime tu, DateTime den})>((ref, k) {
+  ref.watch(sessionProvider);
+  return ref.read(datTruocRepositoryProvider).docCuaBan(k.ban, k.tu, k.den);
 });
 
 /// Các buổi của một lịch cố định (hộp lượt đặt ghi "buổi 3/8", hộp huỷ đếm số buổi sẽ huỷ).
