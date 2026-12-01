@@ -10,7 +10,8 @@
 - ✅ Web `/pos` 15:13 (sao lưu `pos_backup_20261201_151340`, main.dart.js 7598c904, version.json 1.0.9+39), vào Demo không lỗi trình duyệt.
 - ✅ APK (versionCode 39, chứng chỉ 5583d121, sha 96edf94e, sao lưu `apk_*_truoc_109b39_20261201_151340`), kịch bản `db-fix/phat_hanh_109b39_web_apk.sh`.
 - ✅ Windows: workflow 46604004334 (headSha fc7b70b), tải thẳng trên VPS, sha 9c9a23e5, sao lưu `exe_*_truoc_109b39_20261201_151507`.
-- 🔲 `app_versions` (Android, Windows 39) và gửi App Store / Google Play: chờ Chủ Quán.
+- ✅ `app_versions` Android + Windows 39 ĐÃ GHI ~15:20 (Chủ Quán "Ghi cả hai", `db-fix/phat_hanh_109b39_app_versions.sql`); link tải trả 206, APK sha khớp.
+- 🔲 Gửi App Store / Google Play: chờ Chủ Quán.
 
 
 
