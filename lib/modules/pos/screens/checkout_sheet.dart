@@ -291,10 +291,6 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // ── Order summary ──────────────────────────────────────
-                      _buildOrderSummary(cart),
-                      const SizedBox(height: 20),
-
                       // ── Payment method ─────────────────────────────────────
                       const Text(
                         'Phương thức',
@@ -326,6 +322,11 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
 
                       // ── Voucher section ────────────────────────────────────
                       _buildVoucherSection(cart),
+
+                      // ── Order summary ──────────────────────────────────────
+                      // Đặt sau phần thu tiền: đơn nhiều món từng đẩy nút mệnh giá xuống phải cuộn (01/12).
+                      _buildOrderSummary(cart),
+                      const SizedBox(height: 20),
 
                       // ── Total breakdown ────────────────────────────────────
                       _buildTotalBreakdown(cart),

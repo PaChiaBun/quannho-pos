@@ -87,6 +87,9 @@ void main() {
       find.ancestor(of: find.text('200.000 đ'), matching: find.byType(Material)).first,
     );
     expect(inkLayer.type, MaterialType.transparency); // nền nút vẽ trên lớp riêng, không bị nền che
+    // 01/12: nút mệnh giá nằm trên ô nhập, bàn phím ảo không che được.
+    expect(tester.getTopLeft(find.text('200.000 đ')).dy,
+        lessThan(tester.getTopLeft(find.byType(TextField)).dy));
     Color? bg(String label) => (tester
             .widget<Ink>(find.ancestor(of: find.text(label), matching: find.byType(Ink)))
             .decoration as BoxDecoration)
@@ -109,6 +112,12 @@ void main() {
     final sheet = File('lib/modules/pos/screens/checkout_sheet.dart').readAsStringSync();
     expect(sheet, contains("if (_selectedPayment == 'cash') ...["));
     expect(sheet, contains('CashReceivedPanel('));
+    // 01/12: khung tiền mặt đứng trước danh sách món, đơn dài không đẩy nút mệnh giá xuống.
+    expect(sheet.indexOf('CashReceivedPanel('), lessThan(sheet.indexOf('_buildOrderSummary(cart),')));
+    // Màn Bàn hẹp: tiền khách đưa ngay dưới tổng tiền, trước phụ phí / điểm / mã giảm.
+    final ban = File('lib/screens/ban_screen.dart').readAsStringSync();
+    final hep = ban.substring(ban.indexOf('Màn hẹp: hình thức + tiền khách đưa'));
+    expect(hep.indexOf('_buildPaymentDetailsPanel('), lessThan(hep.indexOf('_buildSurchargeField()')));
   });
 
   testWidgets('L1 — in bill quầy lỗi: "In lại" in lại thật, lỗi tiếp thì báo lại', (tester) async {

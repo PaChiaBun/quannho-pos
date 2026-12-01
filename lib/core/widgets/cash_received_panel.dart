@@ -47,43 +47,7 @@ class CashReceivedPanel extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              height: 44,
-              child: TextField(
-                controller: controller,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: _kNavy,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'Nhập tiền khách đưa...',
-                  hintStyle: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
-                    color: Colors.grey.shade400,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                  prefixIcon: Icon(
-                    Icons.attach_money_rounded,
-                    color: _kNavy.withValues(alpha: 0.4),
-                    size: 20,
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: _kNavy.withValues(alpha: 0.12)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: _kOrange, width: 1.5),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
+            // Nút mệnh giá đặt TRÊN ô nhập: bấm ô nhập là bàn phím ảo che phần dưới (Chủ Quán báo 01/12).
             // Lớp Material riêng: nền nút (Ink) vẽ ngay đây — bảng thanh toán quầy có nền màu đè lên
             // Material bên dưới nên trước nút mất nền, ô vừa chọn chữ trắng trên nền trắng.
             Material(
@@ -126,6 +90,43 @@ class CashReceivedPanel extends StatelessWidget {
                     ),
                   );
                 }).toList(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 44,
+              child: TextField(
+                controller: controller,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: _kNavy,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Nhập tiền khách đưa...',
+                  hintStyle: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    color: Colors.grey.shade400,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                  prefixIcon: Icon(
+                    Icons.attach_money_rounded,
+                    color: _kNavy.withValues(alpha: 0.4),
+                    size: 20,
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: _kNavy.withValues(alpha: 0.12)),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: _kOrange, width: 1.5),
+                  ),
+                ),
               ),
             ),
             if (entered > 0) ...[

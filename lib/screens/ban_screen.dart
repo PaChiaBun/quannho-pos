@@ -9575,16 +9575,18 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                           ],
                         ),
                       ] else ...[
+                        // Màn hẹp: hình thức + tiền khách đưa/tiền thối ngay dưới tổng tiền, khỏi cuộn
+                        // mới thấy nút mệnh giá (Chủ Quán báo 01/12); phụ phí, điểm, mã giảm xuống dưới.
                         _buildTotalDue(finalTotal),
+                        const SizedBox(height: 16),
+                        _buildPayMethodPicker(),
+                        _buildPaymentDetailsPanel(finalTotal - _viTru(finalTotal)),
                         const SizedBox(height: 16),
                         _buildSurchargeField(),
                         const SizedBox(height: 16),
                         _buildLoyaltyField(),
                         const SizedBox(height: 16),
                         _buildVoucherField(),
-                        const SizedBox(height: 16),
-                        _buildPayMethodPicker(),
-                        _buildPaymentDetailsPanel(finalTotal - _viTru(finalTotal)),
                       ],
 
                     ],
