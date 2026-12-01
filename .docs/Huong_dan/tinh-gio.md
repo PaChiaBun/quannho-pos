@@ -2,7 +2,7 @@
 module: tinh_gio
 ten: Các hoạt động tính giờ
 phien_ban: 1.0.8+38
-cap_nhat: 2026-11-24
+cap_nhat: 2026-12-01
 nguon:
   - lib/modules/tinh_gio/tinh_gio.dart
   - lib/modules/tinh_gio/tinh_gio_widgets.dart
@@ -13,6 +13,8 @@ nguon:
   - lib/modules/tinh_gio/gia_gio_ui.dart
   - lib/modules/tinh_gio/ngay_le_ui.dart
   - lib/modules/tinh_gio/goi_gio_ui.dart
+  - lib/modules/tinh_gio/gia_gio.dart
+  - lib/modules/tinh_gio/lich_luoi.dart
   - lib/screens/ban_screen.dart
   - supabase/migrations/20261123_ban_tinh_gio_v1.sql
   - supabase/migrations/20261124_ban_dat_truoc_v1.sql
@@ -33,7 +35,7 @@ nguon:
 ## Màn hình gồm những gì
 - Ô **Các hoạt động tính giờ** ở Trang chủ (ô có bốn hình nhỏ xếp vuông), hoặc mục **"Tính giờ"** ở thanh dưới (máy tính bảng: thanh bên trái), mở màn riêng cùng tên; thanh dưới vẫn hiện để qua Trang chủ, Bán hàng, Bàn nhanh. Màn này: chỉ hiện các bàn có giá giờ và mọi bàn của khu mang biểu tượng ngành (bi da, sân, phòng hát). Bàn ăn uống thường không hiện ở đây; xem mọi bàn thì vào **Bàn**. Quán chỉ có một loại hình thì chọn loại hình đó, ô và màn đổi tên theo ngành: Bi da, Karaoke, Cầu lông, Tennis, Pickleball, Bóng bàn, Sân bóng.
 - Đầu màn có ô xanh đậm ghi **"Đang chơi"** (ví dụ "3 / 6 bàn") và **"Tiền giờ đang chạy"** (tổng tiền giờ tạm tính của các bàn đang chơi). Cạnh đó là nút **"Lịch đặt"** và ba ô lọc **"Tất cả"**, **"Đang chơi"**, **"Trống"**, mỗi ô kèm số bàn.
-- Bàn xếp theo khu. Đầu mỗi khu có tên khu, số bàn đang chơi, nút **"…"** để sửa khu và nút **"+ Thêm bàn"** để thêm bàn vào đúng khu đó. Điện thoại hiện mỗi bàn một hàng; máy tính bảng, Sunmi màn lớn hiện 3 bàn một hàng; máy tính hiện 4.
+- Bàn xếp theo khu. Đầu mỗi khu có tên khu, số bàn đang chơi, nút **"…"** để sửa khu và nút **"+ Thêm bàn"** để thêm bàn vào đúng khu đó. Điện thoại hiện mỗi bàn một hàng; máy tính bảng, Sunmi màn lớn hiện 2 hoặc 3 bàn một hàng (tuỳ bề ngang màn, mỗi thẻ đủ rộng để không cắt chữ); máy tính (Windows, màn rộng) hiện 4. Khu có ít bàn hơn số cột thì phần bên phải để trống.
 - Thẻ bàn trống nền trắng, ghi giá giờ và số chỗ, ví dụ "60.000 đ/giờ • 4 chỗ", có nút **"Mở bàn"**. Bàn chưa có giá ghi **"Chưa đặt giá giờ"** và nút **"Đặt giá"**: chạm vào thì app mở hộp đặt giá trước, đặt giá xong chạm lại mới mở bàn.
 - Thẻ bàn đang có khách nền xanh đậm: bên trái tên bàn, dòng "Vào 14:05 • 2 khách", dòng dưới ghi người mở bàn và số món khách đã gọi (ví dụ "Lan  3 món", chưa gọi thì "Chưa gọi món"); bên phải đồng hồ **"Đã chơi"** (giờ:phút, ví dụ "1:05"; phút lẻ làm tròn lên như lúc tính tiền, mới mở bàn đã ghi "0:01") và số tiền vàng là tổng tạm tính của bàn, đã gồm tiền giờ. Bàn chạy quá 6 giờ có nhãn đỏ **"Quá 6 giờ"**, để nhân viên xem khách còn chơi không (hay quên đóng bàn). Có đơn QR chờ thì có nhãn vàng "QR"; có món quá 3 phút chưa gửi bếp thì có nhãn đỏ "… món chưa gửi".
 - Ở màn **Bàn**, thẻ bàn tính giờ vẫn là ô vuông như bàn thường, ghi đồng hồ và dòng "Vào 14:05 • giờ 65.000 đ"; quá 6 giờ thì đồng hồ nền trắng chữ đỏ.
@@ -92,8 +94,6 @@ Chọn gói cho khách đang chơi:
 3. Khối ghi thêm thanh còn lại: xanh khi còn nhiều, vàng khi còn 10 phút, cam đỏ khi đã lố.
 4. Còn 10 phút và khi hết gói, máy đang mở app hiện hộp nhắc có vòng đếm ngược; báo khách xong bấm **"Đã báo khách"**, khách gia hạn thì bấm **"Đổi / thêm gói"**.
 
-Hoá đơn và phiếu tạm tính của bàn có cọc in thêm "Đã cọc (ví khách)" và "CÒN PHẢI TRẢ"; mã QR chuyển khoản trên đó lấy số còn phải trả.
-
 Tiền: khách về sớm vẫn trả đủ giá gói; chơi lố thì phần lố tính theo giá giờ (có khung giá, ngày lễ, làm tròn). Dòng hoá đơn ghi ví dụ "chơi 2 giờ 17 phút · gói 2 giờ 100.000 đ + 17 phút × 60.000 đ/giờ". Ai có quyền thu tiền chọn gói được; **đổi hoặc bỏ** gói đã chọn cần Chủ quán / Quản lý. Sửa giá gói trong "Đặt giá giờ" không đổi gói của khách đang chơi. Chuyển bàn khi đang có gói: bàn cũ tính đủ giá gói, bàn mới dùng nốt phần gói còn lại (trừ số phút đã chơi trọn, ví dụ chơi 39 phút 30 giây với gói 2 giờ thì còn 81 phút; không tính tiền thêm, không áp "chơi tối thiểu" của bàn mới), hết phần còn mới tính theo giờ.
 
 ### Làm tròn theo block, chơi tối thiểu
@@ -125,10 +125,10 @@ Mở bàn như bàn thường. Đồng hồ chạy từ lúc mở bàn, theo gi�
 Khách chơi tiếp sau khi đã mở màn Thu tiền: bấm **"Hủy bỏ"**, lúc sau bấm Thanh toán lại. Dòng tiền giờ được tính lại, không sinh dòng thứ hai.
 
 ### Tiền giờ tính thế nào
-Tính theo phút, làm tròn lên từng phút, rồi làm tròn tiền lên 1.000đ. Ví dụ giá 60.000đ một giờ: 90 phút là 90.000đ; 61 phút giá 70.000đ là 72.000đ. Chưa có giá theo khung giờ (ngày, tối, cuối tuần): mỗi bàn một giá.
+Mặc định tính theo phút: số phút làm tròn lên (chơi 1 phút 10 giây tính 2 phút), rồi làm tròn tiền lên 1.000đ. Ví dụ giá 60.000đ một giờ: 90 phút là 90.000đ; 61 phút giá 70.000đ là 72.000đ. Quán muốn khác thì cài trong hộp **"Đặt giá giờ"** → **"Giá theo giờ & làm tròn"**: giá theo khung giờ (tối, cuối tuần), giá ngày lễ, tính tròn mỗi 15 / 30 phút, chơi tối thiểu, gói giờ (xem các mục ở trên). Mỗi bàn cài riêng, có nút **"Cả khu"** để chép cho mọi bàn trong khu. Lượt khách đặt trước tính theo khung đã đặt (xem mục **Tiền giờ của khách đặt trước**).
 
 ### Chuyển bàn, gộp bàn khi đang tính giờ
-Bấm **"Chuyển"** hoặc **"Gộp bàn"** như thường. Giờ ở bàn cũ được chốt thành một dòng theo giá bàn cũ và đi theo sang bàn mới. Bàn mới có giá giờ thì đồng hồ chạy tiếp theo giá bàn mới; bàn mới là bàn thường thì hết tính giờ.
+Bấm **"Chuyển"** hoặc **"Gộp bàn"** như thường. Giờ ở bàn cũ được chốt thành một dòng theo giá bàn cũ và đi theo sang bàn mới. Bàn mới có giá giờ thì đồng hồ chạy tiếp theo giá bàn mới; bàn mới là bàn thường thì hết tính giờ. Đang dùng gói giờ thì bàn mới dùng nốt phần gói còn lại (xem mục **Bán gói giờ**). Gộp bàn có cọc thì cọc theo sang bàn mới (xem mục **Gộp bàn khi bàn có cọc**).
 
 ### Bỏ tiền giờ cho khách
 Trong màn chi tiết bàn, huỷ dòng tiền giờ như huỷ món bếp đã làm xong: chọn lý do, Quản lý duyệt (nhân viên cần mã PIN Quản lý). Sau khi huỷ, bàn đó không bị tính tiền giờ nữa.
@@ -174,6 +174,8 @@ Không lấy cọc thì để dòng Tiền cọc ghi "Không cọc", không cầ
 Khách đặt đã đến và bàn đã nhận lượt đặt: bấm Thanh toán như thường. Màn Thu tiền tự điền khách đã đặt (không đổi được), ghi **"Tổng hoá đơn"**, **"Đã cọc (ví tên khách) −…"** và số to **"KHÁCH TRẢ THÊM"**. Mã QR chuyển khoản và ô tiền khách đưa tính theo số khách trả thêm.
 
 Ví dụ cọc 200.000 đ, bàn 480.000 đ: khách trả thêm 280.000 đ. Đơn hàng và báo cáo doanh thu ghi đủ 480.000 đ. Thu Chi có 200.000 đ lúc nhận cọc và 280.000 đ lúc thanh toán, cọc không bị tính hai lần. Màn thanh toán xong ghi "Đã trừ ví khách 200.000 đ · khách trả thêm 280.000 đ".
+
+Hoá đơn và phiếu tạm tính của bàn có cọc in thêm "Đã cọc (ví khách)" và "CÒN PHẢI TRẢ"; mã QR chuyển khoản trên đó lấy số còn phải trả.
 
 Khách còn tiền trong ví (nạp ví trước) thì bật **"Trả bằng ví khách (số dư …)"** ở ô khách hàng để trả nốt phần còn lại bằng ví.
 
@@ -260,9 +262,9 @@ Còn 30 phút tới giờ đặt, app bật hộp **"Sắp tới giờ đặt"**
 - **Bếp**: dòng tiền giờ không lên phiếu bếp.
 
 ## Ghi chú cho Chủ Quán (không đưa cho khách)
-1. Bài viết theo mã ở nhánh `feature/ai-bum-ui` ngày 24/11/2026, **chưa phát hành**. Chỉ đăng bài này cho Boom khi bản app có module này đã tới tay quán, nếu không Boom sẽ chỉ khách dùng thứ họ chưa có.
+1. Bài viết theo mã ở nhánh `feature/ai-bum-ui`, rà lại toàn bài ngày 01/12/2026, **chưa phát hành**. Chỉ đăng bài này cho Boom khi bản app có module này đã tới tay quán, nếu không Boom sẽ chỉ khách dùng thứ họ chưa có.
 2. Kế hoạch và nhật ký: `.docs/ke-hoach-ban-tinh-gio.md`.
-3. Chưa có: khách tự đặt qua mạng, thông báo đẩy khi app tắt. Máy chủ đợt 1, 3, 4, 6, 7 (khung giá, lịch cố định, tiền cọc, ngày lễ, gói giờ) ĐÃ ÁP 28/11. Nhắc hết gói theo từng máy, máy nào mở app cũng nhắc. Bill và phiếu tạm tính bàn có cọc ghi "Đã cọc (ví khách)" và "CÒN PHẢI TRẢ".
+3. Chưa có: khách tự đặt qua mạng, thông báo đẩy khi app tắt. Máy chủ đợt 1, 3, 4, 6, 7 (khung giá, lịch cố định, tiền cọc, ngày lễ, gói giờ) ĐÃ ÁP 28/11; chuyển bàn có gói trừ phút chơi trọn ĐÃ ÁP 30/11. Báo trùng mọi buổi của lịch cố định là phần app, có từ bản phát hành tới. Nhắc hết gói theo từng máy, máy nào mở app cũng nhắc. Bill và phiếu tạm tính bàn có cọc ghi "Đã cọc (ví khách)" và "CÒN PHẢI TRẢ".
 4. Cách gọi "bàn / phòng / sân" theo loại hình mới lưu trong `loai_hinh.dart`, chữ trên màn Bàn vẫn ghi "bàn".
 5. Đã thử thật trên máy ảo + quán Demo 28/11: đặt có cọc → nhận khách → thanh toán trừ cọc, sửa lượt đặt, lịch cố định huỷ cả lịch + hoàn cọc, gói giờ + chuyển bàn, gộp hai bàn đang tính giờ, báo cáo Doanh thu khớp máy chủ. Màn Bếp: dòng tiền giờ không lên phiếu bếp, kể cả sau khi thanh toán (thử A 1 + cà phê). Chưa kiểm: in bill 58mm trên máy in thật.
 6. Máy chủ: `ban_chot_gio_v1`, `ban_chuyen_ban_tinh_gio_v1`, bảng `ban_dat_truoc` và 4 hàm `ban_dat_truoc_*`.
