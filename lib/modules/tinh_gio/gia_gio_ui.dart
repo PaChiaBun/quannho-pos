@@ -623,6 +623,9 @@ class _KhungGiaSheetState extends ConsumerState<KhungGiaSheet> {
                   Switch(
                     value: _caNgay,
                     activeTrackColor: _kTeal,
+                    inactiveThumbColor: Colors.white,
+                    inactiveTrackColor: _kNavy.withValues(alpha: 0.18),
+                    trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
                     onChanged: (v) => setState(() {
                       _caNgay = v;
                       _loi = null;

@@ -1479,6 +1479,10 @@ class _DatTruocFormSheetState extends ConsumerState<DatTruocFormSheet> {
         value: _lap,
         activeThumbColor: Colors.white,
         activeTrackColor: _kTeal,
+        // tắt: nền nhạt cùng tông thay viền + nút đen mặc định
+        inactiveThumbColor: Colors.white,
+        inactiveTrackColor: _kNavy.withValues(alpha: 0.18),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
         onChanged: _batLap,
       ),
       noiDung: [
