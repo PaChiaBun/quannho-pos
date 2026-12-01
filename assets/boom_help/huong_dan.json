@@ -1,6 +1,6 @@
 {
- "version": 202612010752,
- "hash": "2f4a18efbce71100cc40615ea0906f63c27098e0bec69f2a598804e89ce0105a",
+ "version": 202612010755,
+ "hash": "7ee3712f1b85d8d2a1cdd7adbcbd659f33ddb7e1d3ab43fa51e6728091e4b41c",
  "chunks": [
   {
    "id": "ban-hang#ban-hang-la-gi",
@@ -3624,7 +3624,7 @@
    "module_name": "Các hoạt động tính giờ",
    "section": "Các việc thường làm",
    "title": "Báo cáo tính giờ (giờ đông khách, theo bàn)",
-   "text": "Mở module Báo cáo → tab \"Doanh thu\", chọn \"Hôm nay\", \"Tuần này\" hoặc \"Tháng này\" (bấm ‹ › để lùi / tới kỳ khác), kéo xuống cuối tới khối \"Các hoạt động tính giờ\" (chỉ có khi quán bật module này; ai xem được Báo cáo thì xem được). Tuần / tháng đang chạy chỉ tính tới hôm nay:\n• \"Lượt chơi\", \"Giờ chơi\", \"Tiền giờ\", \"Món kèm\" (đồ ăn uống gọi thêm trong các lượt đó), kèm trung bình mỗi lượt và tiền giờ chiếm bao nhiêu phần trăm.\n• \"Giờ đông khách\": mỗi cột là một giờ trong ngày, cột cao là nhiều bàn có khách; dòng trên ghi giờ đông nhất và trung bình bao nhiêu phần trăm số bàn có khách giờ đó. Dùng để chọn giờ đặt giá cao / khuyến mãi giờ vắng.\n• \"Theo ngày\": tiền giờ (vàng) và món kèm (xanh) từng ngày.\n• \"Theo bàn\": số lượt, giờ chơi, giờ chơi trung bình mỗi ngày, tiền giờ, tiền món của từng bàn / sân / phòng.\n\nChỉ tính lượt đã thanh toán, theo ngày thanh toán; bàn huỷ không tính. Số tiền là trước giảm giá và phụ thu của hoá đơn, nên có thể lệch nhẹ với doanh thu ở màn Báo cáo."
+   "text": "Mở module Báo cáo → tab \"Doanh thu\", chọn \"Hôm nay\", \"Tuần này\" hoặc \"Tháng này\" (bấm ‹ › để lùi / tới kỳ khác), kéo xuống cuối tới khối \"Các hoạt động tính giờ\" (chỉ có khi quán bật module này; ai xem được Báo cáo thì xem được). Tuần / tháng đang chạy chỉ tính tới hôm nay:\n• \"Lượt chơi\", \"Giờ chơi\", \"Tiền giờ\", \"Món kèm\" (đồ ăn uống gọi thêm trong các lượt đó), kèm trung bình mỗi lượt và tiền giờ chiếm bao nhiêu phần trăm.\n• \"Giờ đông khách\": mỗi cột là một giờ trong ngày, cột cao là nhiều bàn có khách; dòng trên ghi giờ đông nhất và trung bình bao nhiêu phần trăm số bàn có khách giờ đó. Dùng để chọn giờ đặt giá cao / khuyến mãi giờ vắng.\n• \"Theo ngày\": cột tiền giờ và cột món kèm của từng ngày, mỗi thứ một màu.\n• \"Theo bàn\": số lượt, giờ chơi, giờ chơi trung bình mỗi ngày, tiền giờ, tiền món của từng bàn / sân / phòng.\n\nChỉ tính lượt đã thanh toán, theo ngày thanh toán; bàn huỷ không tính. Số tiền là trước giảm giá và phụ thu của hoá đơn, nên có thể lệch nhẹ với doanh thu ở màn Báo cáo."
   },
   {
    "id": "tinh-gio#cac-viec-thuong-lam-dat-truoc-san-ban-phong",

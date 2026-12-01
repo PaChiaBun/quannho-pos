@@ -143,7 +143,7 @@ Tiền giờ nằm trong doanh thu như mọi món. Muốn tách tiền giờ v�
 Mở module **Báo cáo** → tab **"Doanh thu"**, chọn **"Hôm nay"**, **"Tuần này"** hoặc **"Tháng này"** (bấm ‹ › để lùi / tới kỳ khác), kéo xuống cuối tới khối **"Các hoạt động tính giờ"** (chỉ có khi quán bật module này; ai xem được Báo cáo thì xem được). Tuần / tháng đang chạy chỉ tính tới hôm nay:
 - **"Lượt chơi"**, **"Giờ chơi"**, **"Tiền giờ"**, **"Món kèm"** (đồ ăn uống gọi thêm trong các lượt đó), kèm trung bình mỗi lượt và tiền giờ chiếm bao nhiêu phần trăm.
 - **"Giờ đông khách"**: mỗi cột là một giờ trong ngày, cột cao là nhiều bàn có khách; dòng trên ghi giờ đông nhất và trung bình bao nhiêu phần trăm số bàn có khách giờ đó. Dùng để chọn giờ đặt giá cao / khuyến mãi giờ vắng.
-- **"Theo ngày"**: tiền giờ (vàng) và món kèm (xanh) từng ngày.
+- **"Theo ngày"**: cột tiền giờ và cột món kèm của từng ngày, mỗi thứ một màu.
 - **"Theo bàn"**: số lượt, giờ chơi, giờ chơi trung bình mỗi ngày, tiền giờ, tiền món của từng bàn / sân / phòng.
 
 Chỉ tính lượt đã thanh toán, theo ngày thanh toán; bàn huỷ không tính. Số tiền là trước giảm giá và phụ thu của hoá đơn, nên có thể lệch nhẹ với doanh thu ở màn Báo cáo.
