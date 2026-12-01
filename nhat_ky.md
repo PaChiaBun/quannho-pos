@@ -3,6 +3,15 @@
 > Ghi lại công việc mỗi ngày để dễ theo dõi tiến độ.
 > Format: ✅ Hoàn thành | 🔲 Cần làm | ⚠️ Vấn đề | ➡️ Tiếp theo
 
+## 2026-12-01 — PHÁT HÀNH 1.0.9 build 39 (commit fc7b70b): web /pos + APK + Windows ĐÃ LÊN
+
+- Chủ Quán: "Phát hành bản có Modules này luôn đi gom cùng với bản In bill tiền thối và VAT". Gom: module Các hoạt động tính giờ (đợt 1–8 + sửa QC), bố cục Thu tiền (b7787a9), mặt trăng ban đêm (d22c194), dải báo mất mạng (7675653) và mọi commit app từ build 38. Phần in tiền thối / VAT lên bill: phiên kia CHƯA làm (Chủ Quán dặn để sau).
+- Trước khi build: máy chủ thật có đủ 14 hàm + 5 bảng mới mà app gọi (đọc, không ghi). Build từ worktree sạch `quan_nho_39` (detached fc7b70b). Test 1369 qua, 2 hỏng không do bản này: nhắc rà bài hướng dẫn (huong_dan_dong_bo) và biểu đồ "Tháng này" tìm nhãn ngày 30 (hỏng cả trên bản web cũ vì hôm nay 01/12).
+- ✅ Web `/pos` 15:13 (sao lưu `pos_backup_20261201_151340`, main.dart.js 7598c904, version.json 1.0.9+39), vào Demo không lỗi trình duyệt.
+- ✅ APK (versionCode 39, chứng chỉ 5583d121, sha 96edf94e, sao lưu `apk_*_truoc_109b39_20261201_151340`), kịch bản `db-fix/phat_hanh_109b39_web_apk.sh`.
+- ✅ Windows: workflow 46604004334 (headSha fc7b70b), tải thẳng trên VPS, sha 9c9a23e5, sao lưu `exe_*_truoc_109b39_20261201_151507`.
+- 🔲 `app_versions` (Android, Windows 39) và gửi App Store / Google Play: chờ Chủ Quán.
+
 
 
 
