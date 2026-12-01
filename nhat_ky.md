@@ -12,7 +12,7 @@
 - ✅ Windows: workflow 46604004334 (headSha fc7b70b), tải thẳng trên VPS, sha 9c9a23e5, sao lưu `exe_*_truoc_109b39_20261201_151507`.
 - ✅ `app_versions` Android + Windows 39 ĐÃ GHI ~15:20 (Chủ Quán "Ghi cả hai", `db-fix/phat_hanh_109b39_app_versions.sql`); link tải trả 206, APK sha khớp.
 - ✅ Chủ Quán "Gửi cả hai": AAB + IPA ở `release-builds/1.0.9-39/`. Google Play: Chủ Quán kéo thả AAB, tôi điền ghi chú `<vi>`; Play bắt khai "Tư cách người bán ở cấp ứng dụng" (Chủ Quán tự khai) → bản 39 (1.0.9) ĐANG ĐƯỢC XEM XÉT; xuất bản có quản lý → duyệt xong phải bấm Xuất bản. App Store: 1.0.8 đã Ready for Distribution; tạo bản 1.0.9, tải IPA bằng xcodebuild -exportArchive (upload), gắn build 39, What's New 2 dòng, tự phát hành khi duyệt, GỬI DUYỆT ~15:55.
-- 🔲 Sau khi Apple duyệt: ghi dòng iOS vào app_versions (dòng iOS 1.0.8 cũng chưa từng ghi).
+- ✅ Dòng iOS 1.0.9 (39) ĐÃ GHI vào app_versions ~16:00 (Chủ Quán chọn "Ghi luôn 1.0.9" dù Apple chưa duyệt; iPhone đang 1.0.8 sẽ được báo cập nhật trước khi App Store có bản mới). Bảng trước đó chưa từng có dòng iOS. Tệp `db-fix/phat_hanh_109b39_ios.sql`.
 
 
 
