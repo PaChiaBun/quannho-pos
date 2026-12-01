@@ -26,6 +26,17 @@ Future<void> _ve(WidgetTester t, ThoiTietData? v) async {
 }
 
 void main() {
+  test('01/12 trời quang ban đêm hiện mặt trăng, ban ngày mặt trời', () {
+    expect(iconTroi('trời quang', gio: 21), Icons.nightlight_round);
+    expect(iconTroi('trời quang', gio: 5), Icons.nightlight_round);
+    expect(iconTroi('trời quang', gio: 6), Icons.wb_sunny_rounded);
+    expect(iconTroi('trời quang', gio: 17), Icons.wb_sunny_rounded);
+    expect(iconTroi('mây rải rác', gio: 22), Icons.nights_stay_rounded);
+    expect(iconTroi('nhiều mây', gio: 22), Icons.cloud_rounded);
+    expect(iconTroi('mưa rào', gio: 22), Icons.water_drop_rounded);
+    expect(iconTroi('trời quang'), Icons.wb_sunny_rounded); // không biết giờ (thẻ ngày) giữ mặt trời
+  });
+
   test('đọc phòng thủ: sai kiểu thì bỏ, không lỗi', () {
     final d = ThoiTietData.fromJson({
       'bat': true,

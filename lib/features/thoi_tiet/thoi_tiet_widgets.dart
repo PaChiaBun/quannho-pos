@@ -14,13 +14,20 @@ import 'thoi_tiet_provider.dart';
 const _kNavy = Color(0xFF1E1B4B);
 const _kCam = Color(0xFFF26B21);
 
-IconData iconTroi(String troi) {
+/// shortcut: mốc cố định 18h–6h (TP.HCM lặn 17h30–18h15 quanh năm); cần đúng từng vùng thì lấy cờ
+/// daylight của Apple từ máy chủ.
+bool laDem(int gio) => gio >= 18 || gio < 6;
+
+/// [gio] = giờ trong ngày của ô; có thì ban đêm trời quang hiện mặt trăng thay mặt trời (01/12).
+IconData iconTroi(String troi, {int? gio}) {
+  final dem = gio != null && laDem(gio);
   if (troi.contains('dông')) return Icons.thunderstorm_rounded;
   if (troi.contains('mưa')) return Icons.water_drop_rounded;
   if (troi.contains('sương') || troi.contains('mù')) return Icons.foggy;
+  if (troi.contains('mây rải rác') && dem) return Icons.nights_stay_rounded;
   if (troi.contains('mây')) return Icons.cloud_rounded;
   if (troi.contains('gió')) return Icons.air_rounded;
-  return Icons.wb_sunny_rounded;
+  return dem ? Icons.nightlight_round : Icons.wb_sunny_rounded;
 }
 
 String _do(double? x) => x == null ? '–' : '${x.round()}°';
@@ -157,7 +164,7 @@ class ThoiTietThe extends ConsumerWidget {
     final icon = chuaChon
         ? Icons.wb_cloudy_outlined
         : cb == null
-        ? iconTroi(v.troi)
+        ? iconTroi(v.troi, gio: DateTime.now().hour)
         : cb.mua
         ? Icons.water_drop_rounded
         : Icons.wb_sunny_rounded;
@@ -424,7 +431,7 @@ class _HienTai extends StatelessWidget {
             right: -18,
             top: -14,
             child: Icon(
-              iconTroi(v.troi),
+              iconTroi(v.troi, gio: DateTime.now().hour),
               size: 150,
               color: Colors.white.withValues(alpha: 0.16),
             ),
@@ -599,7 +606,7 @@ class _CacGio extends StatelessWidget {
                   ),
                 ),
                 Icon(
-                  mua ? Icons.water_drop_rounded : iconTroi(h.troi),
+                  mua ? Icons.water_drop_rounded : iconTroi(h.troi, gio: h.gio),
                   size: 22,
                   color: dau
                       ? Colors.white
@@ -1216,7 +1223,8 @@ class _OBuoi extends StatelessWidget {
     final hi = t.isEmpty ? null : t.reduce((a, b) => a > b ? a : b);
     final lo = t.isEmpty ? null : t.reduce((a, b) => a < b ? a : b);
     final mua = p >= _kNguongMua, nong = (hi ?? 0) >= 34;
-    final troi = ds.isEmpty ? '' : ds[ds.length ~/ 2].troi;
+    final giua = ds.isEmpty ? null : ds[ds.length ~/ 2];
+    final troi = giua?.troi ?? '';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
       decoration: BoxDecoration(
@@ -1264,7 +1272,7 @@ class _OBuoi extends StatelessWidget {
             )
           else ...[
             Icon(
-              mua ? Icons.water_drop_rounded : iconTroi(troi),
+              mua ? Icons.water_drop_rounded : iconTroi(troi, gio: giua?.gio),
               size: 26,
               color: mua ? _kMua : const Color(0xFFF59E0B),
             ),
@@ -1387,7 +1395,7 @@ class _VeDaiGio extends CustomPainter {
         ),
       );
       final p = (h.mua ?? 0);
-      final ic = p >= _kNguongMua ? Icons.water_drop_rounded : iconTroi(h.troi);
+      final ic = p >= _kNguongMua ? Icons.water_drop_rounded : iconTroi(h.troi, gio: h.gio);
       _chu(
         c,
         String.fromCharCode(ic.codePoint),
