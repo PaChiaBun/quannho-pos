@@ -29,7 +29,7 @@ nguon:
 - Ai có module **Quản lý Bàn** thì thấy ô Các hoạt động tính giờ và dùng được Lịch đặt.
 - **Đặt giá giờ cho bàn**: chỉ Chủ quán và Quản lý.
 - **Tính tiền, đặt trước, nhận sân, đánh dấu đã nhắc**: người có quyền **"Thanh toán hoá đơn"**.
-- **Bỏ tiền giờ của một bàn, huỷ bàn đã chạy giờ quá 5 phút**: Chủ quán / Quản lý tự làm; nhân viên khác cần Quản lý nhập mã PIN.
+- **Bỏ tiền giờ của một bàn, huỷ bàn**: Chủ quán / Quản lý tự làm; nhân viên khác cần Quản lý nhập mã PIN (như huỷ bàn thường).
 - Mọi máy của quán phải cập nhật app. Máy nào chưa cập nhật sẽ không thanh toán được bàn tính giờ.
 
 ## Màn hình gồm những gì
@@ -85,7 +85,7 @@ Danh sách ngày lễ dùng chung cho mọi bàn, mỗi lần thêm / bỏ là l
 ### Bán gói giờ (ví dụ 2 giờ 100.000 đ)
 Bán gói giờ, combo giờ (ví dụ combo 2 tiếng 100 nghìn). Cài gói cho bàn:
 1. Giữ lâu vào bàn → **"Đặt giá giờ"** → bấm dòng **"Giá theo giờ & làm tròn"** để mở ra.
-2. Ở phần **"Gói giờ"** bấm **"Thêm gói giờ"**, chọn ô thời gian (30 phút tới 6 giờ), gõ **"Giá trọn gói"** (app báo gói rẻ hơn tính giờ bao nhiêu), bấm nút **"Thêm gói …"**. Mỗi bàn tối đa 6 gói, không trùng thời gian.
+2. Ở phần **"Gói giờ"** bấm **"Thêm gói giờ"**, chọn ô thời gian (30 phút tới 6 giờ), gõ **"Giá trọn gói"** (app báo gói rẻ hơn tính giờ bao nhiêu), bấm nút **"Thêm gói …"**. Mỗi bàn tối đa 6 gói, không trùng thời gian. Gói dài nhất 6 giờ, dùng trong một lượt chơi; app chưa bán thẻ giờ chơi dùng dần nhiều buổi (ví dụ thẻ 10 giờ). Khách muốn trả trước cho nhiều buổi thì nạp ví cho khách (module Khách hàng), mỗi lần thanh toán bàn bật **"Trả bằng ví khách"**.
 3. Bấm **"Lưu"**. Muốn mọi bàn của khu có cùng gói thì chọn **"Cả khu"** trước khi lưu.
 
 Chọn gói cho khách đang chơi:
@@ -99,7 +99,7 @@ Tiền: khách về sớm vẫn trả đủ giá gói; chơi lố thì phần l�
 ### Làm tròn theo block, chơi tối thiểu
 Quán muốn tính tròn mỗi 15 / 30 phút hoặc tối thiểu 1 giờ (khách chơi ít hơn 1 tiếng vẫn tính đủ 1 tiếng):
 1. Trong hộp **"Đặt giá giờ"**, mở **"Giá theo giờ & làm tròn"**.
-2. **"Tính tiền theo"**: **"Từng phút"** (mặc định) hoặc **"Mỗi 5 phút"** … **"Mỗi 1 giờ"**. Chơi lố sang block mới thì tính trọn block đó, ví dụ mỗi 30 phút: chơi 47 phút tính 1 giờ.
+2. **"Tính tiền theo"**: **"Từng phút"** (mặc định) hoặc **"Mỗi 5 phút"** … **"Mỗi 1 giờ"**. Chơi lố sang block mới thì tính trọn block đó, ví dụ mỗi 30 phút: chơi 10 phút tính 30 phút, chơi 47 phút tính 1 giờ. Muốn chơi chưa tới 15 phút vẫn tính 30 phút thì chọn **"Mỗi 30 phút"** (hoặc **"Chơi tối thiểu"** 30 phút), không phải "Mỗi 15 phút": chọn mỗi 15 phút thì chơi 10 phút chỉ tính 15 phút.
 3. **"Ân hạn"** (khi đã chọn block): lố không quá số phút này thì chưa tính sang block mới, ví dụ ân hạn 5 phút: chơi 33 phút vẫn tính 30.
 4. **"Chơi tối thiểu"**: chơi ít hơn thì vẫn tính đủ, ví dụ tối thiểu 1 giờ: chơi 20 phút tính 1 giờ.
 5. Bấm **"Lưu"**.
@@ -134,7 +134,7 @@ Khách đổi sang bàn, phòng hát, sân khác khi đang chơi thì giờ đã
 Trong màn chi tiết bàn, huỷ dòng tiền giờ như huỷ món bếp đã làm xong: chọn lý do, Quản lý duyệt (nhân viên cần mã PIN Quản lý). Sau khi huỷ, bàn đó không bị tính tiền giờ nữa.
 
 ### Huỷ bàn tính giờ
-Mở nhầm bàn: huỷ trong 5 phút đầu thì chỉ cần chọn lý do. Bàn đã chạy giờ quá 5 phút: app chốt giờ trước rồi mới huỷ, và phải có Quản lý duyệt.
+Bàn tính giờ mở nhầm: huỷ như bàn thường (xem bài Quản lý Bàn): Chủ quán / Quản lý tự duyệt, nhân viên khác nhờ Quản lý nhập mã PIN, rồi chọn lý do. Huỷ trong 5 phút đầu thì không tính tiền giờ. Bàn đã chạy giờ quá 5 phút: app chốt giờ thành một dòng tiền giờ trước rồi mới huỷ, nên đi đường **huỷ khẩn cấp** (chọn lý do, tích xác nhận) như bàn có món đã làm.
 
 ### Xem tiền giờ trong báo cáo
 Tiền giờ nằm trong doanh thu như mọi món. Muốn tách tiền giờ với đồ ăn uống: Báo cáo, tab **Sản phẩm**, lọc danh mục của món giá giờ (ví dụ "Tiền giờ").
@@ -205,6 +205,7 @@ Chạm một buổi thuộc lịch cố định, hộp ghi ví dụ "Lịch cố
 
 ### Khách đặt trước đã đến
 Cách 1: trong Lịch đặt bấm vào lượt đặt, chọn **"Khách đã đến: nhận …"**. App mở bàn và đồng hồ chạy.
+Không thấy nút **"Khách đã đến: nhận …"**: lượt đó đã được nhận (khối xanh lá), đã huỷ hoặc đã ghi khách không đến; nút chỉ hiện ở lượt còn chờ khách (khối xanh đậm).
 Cách 2: ở sơ đồ bàn bấm vào bàn có dòng "Đặt 18:00 • tên khách". App hỏi ai đang nhận bàn: chọn tên khách đặt nếu khách đặt đã đến, hoặc **"Khách khác"**.
 
 ### Tiền giờ của khách đặt trước

@@ -1,5 +1,5 @@
 {
-  "_ghi_chu": "Bộ kín tính giờ 02/12/2026: 42 câu do người viết KHÔNG xem bài hướng dẫn (giả làm chủ quán gõ điện thoại). Không sửa bài theo câu sai của bộ này. 02/12 (sau hỏi Boom thật trên Demo): bài đã sửa theo 2 câu \"phòng vip 200k/h…\" và \"sau 6h tối sân 150k…\" nên 2 câu này không còn kín.",
+  "_ghi_chu": "Bộ kín tính giờ 02/12/2026: 42 câu do người viết KHÔNG xem bài hướng dẫn (giả làm chủ quán gõ điện thoại). Không sửa bài theo câu sai của bộ này. 02/12 (sau hỏi Boom thật trên Demo): bài đã sửa theo 2 câu \"phòng vip 200k/h…\" và \"sau 6h tối sân 150k…\" nên 2 câu này không còn kín. 02/12: câu \"nhan vien mo nham ban…\" nhận thêm đoạn Huỷ bàn của bài Quản lý Bàn (bài tính giờ nay chỉ sang đó; mã app: huỷ bàn tính giờ đi đúng đường huỷ bàn thường).",
   "cases": [
     {
       "q": "bat tinh nang tinh gio o dau vay",
@@ -143,7 +143,8 @@
     {
       "q": "nhan vien mo nham ban roi, xoa gio sao",
       "expect": [
-        "tinh-gio#cac-viec-thuong-lam-huy-ban-tinh-gio"
+        "tinh-gio#cac-viec-thuong-lam-huy-ban-tinh-gio",
+        "quan-ly-ban#cac-viec-thuong-lam-9-huy-ban-khach-bo-ve-mo-nham"
       ]
     },
     {
