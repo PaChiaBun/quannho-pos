@@ -1,6 +1,6 @@
 {
- "version": 202612020510,
- "hash": "6e4ad58b4f6b28737d5980b700cf7fe2f5dcbc543f74b2fbb768ca034c2a712f",
+ "version": 202612020555,
+ "hash": "82cbe744fa4f2b865732253e0d496af3081adbbdf4c2d8a712222acdd257ed22",
  "chunks": [
   {
    "id": "ban-hang#ban-hang-la-gi",
@@ -3512,7 +3512,7 @@
    "module_name": "Các hoạt động tính giờ",
    "section": "Các việc thường làm",
    "title": "Đặt giá giờ cho bàn, phòng, sân",
-   "text": "Cài giá mỗi giờ (mỗi tiếng, ví dụ 60k một tiếng) cho bàn bi da, phòng hát, sân ở đâu:\n1. Ở màn Các hoạt động tính giờ, bấm \"Đặt giá\" ở bàn ghi \"Chưa đặt giá giờ\". Bàn ở màn Quản lý Bàn, hoặc bàn đã có giá: giữ lâu vào bàn đang trống, chọn \"Đặt giá giờ\" (dòng nhỏ bên dưới ghi \"Chưa tính giờ\" hoặc giá đang dùng).\n2. Gõ số tiền vào ô \"Giá một giờ\", ví dụ 60000, hoặc bấm một mức ở hàng \"Chọn nhanh\" (mức có dấu tích là giá quán đang dùng). Bên dưới ô giá app tính sẵn ví dụ khách vào lúc này chơi 25 phút, 47 phút, 1 giờ 40 phải trả bao nhiêu (đã theo khung giá và cách làm tròn đang cài).\n3. Muốn đặt cùng giá cho mọi bàn của khu thì bấm \"Cả khu · … bàn\"; không thì để \"Chỉ …\" (tên bàn).\n4. Bấm nút \"Lưu\" ở dưới cùng.\n\nApp tự tạo trong Kho hàng một món tên \"Giờ chơi 60.000 đ/giờ\", danh mục \"Tiền giờ\"; mỗi mức giá là một món (món tạo từ trước có thể mang tên \"Tiền giờ 60.000 đ\", vẫn dùng bình thường). Không cần vào Kho hàng tạo trước.\n\nChỉ Chủ quán và Quản lý đặt được giá giờ. Bàn đang có khách tính giờ thì chưa đổi được giá giờ; tính tiền xong mới đổi."
+   "text": "Cài giá mỗi giờ (mỗi tiếng, ví dụ 60k một tiếng) cho bàn bi da, phòng hát, sân ở đâu:\n1. Ở màn Các hoạt động tính giờ, bấm \"Đặt giá\" ở bàn ghi \"Chưa đặt giá giờ\". Bàn ở màn Quản lý Bàn, hoặc bàn đã có giá: giữ lâu vào bàn đang trống, chọn \"Đặt giá giờ\" (dòng nhỏ bên dưới ghi \"Chưa tính giờ\" hoặc giá đang dùng).\n2. Gõ số tiền vào ô \"Giá một giờ\", ví dụ 60000, hoặc bấm một mức ở hàng \"Chọn nhanh\" (mức có dấu tích là giá quán đang dùng). Bên dưới ô giá app tính sẵn ví dụ khách vào lúc này chơi 25 phút, 47 phút, 1 giờ 40 phải trả bao nhiêu (đã theo khung giá và cách làm tròn đang cài).\n3. Mỗi bàn, phòng, sân có giá riêng: ví dụ phòng VIP 200k một giờ, phòng thường 150k thì đặt giá cho từng phòng. Muốn đặt cùng giá cho mọi bàn của khu thì bấm \"Cả khu · … bàn\"; không thì để \"Chỉ …\" (tên bàn).\n4. Bấm nút \"Lưu\" ở dưới cùng.\n\nApp tự tạo trong Kho hàng một món tên \"Giờ chơi 60.000 đ/giờ\", danh mục \"Tiền giờ\"; mỗi mức giá là một món (món tạo từ trước có thể mang tên \"Tiền giờ 60.000 đ\", vẫn dùng bình thường). Không cần vào Kho hàng tạo trước.\n\nChỉ Chủ quán và Quản lý đặt được giá giờ. Bàn đang có khách tính giờ thì chưa đổi được giá giờ; tính tiền xong mới đổi."
   },
   {
    "id": "tinh-gio#cac-viec-thuong-lam-gia-theo-khung-gio-gio-toi-cuoi-tuan-dat",
@@ -3520,7 +3520,7 @@
    "module_name": "Các hoạt động tính giờ",
    "section": "Các việc thường làm",
    "title": "Giá theo khung giờ (giờ tối, cuối tuần đắt hơn)",
-   "text": "Muốn buổi tối hoặc thứ Bảy, Chủ nhật tính giá khác:\n1. Mở hộp \"Đặt giá giờ\" của bàn (như mục trên), bấm dòng \"Giá theo giờ & làm tròn\" để mở ra.\n2. Bấm \"Thêm khung giá\". Chọn ngày áp dụng (bấm từng ngày T2…CN, hoặc nút nhanh \"Mọi ngày\", \"T2–T6\", \"T7, CN\"), chọn giờ \"Từ\" – \"Đến\" (bật \"Cả ngày\" nếu tính cả ngày), gõ \"Giá một giờ trong khung\", bấm \"Xong\".\n3. Thêm khung khác nếu cần (tối đa 12). Ngoài các khung, app tính theo \"Giá một giờ\" ở trên. Hai khung trùng giờ thì khung nằm trên được ưu tiên; bấm mũi tên lên để đổi thứ tự, bấm thùng rác để xoá khung.\n4. Bấm \"Lưu\". Muốn áp cho mọi bàn của khu thì chọn \"Cả khu\" trước khi lưu.\n\nKhách chơi vắt qua hai khung thì mỗi phút tính theo giá của khung lúc đó, ví dụ 16:30 – 17:30 mà từ 17:00 giá 80.000 đ thì tính 30 phút giá thường + 30 phút giá 80.000. Khung qua nửa đêm (ví dụ 22:00 – 02:00) tính theo ngày bắt đầu khung. Khung giá theo giờ Việt Nam."
+   "text": "Muốn buổi tối hoặc thứ Bảy, Chủ nhật tính giá khác ban ngày, ví dụ sau 6 giờ tối (18h) sân 150k một giờ, ban ngày 100k:\n1. Mở hộp \"Đặt giá giờ\" của bàn (như mục trên), bấm dòng \"Giá theo giờ & làm tròn\" để mở ra.\n2. Bấm \"Thêm khung giá\". Chọn ngày áp dụng (bấm từng ngày T2…CN, hoặc nút nhanh \"Mọi ngày\", \"T2–T6\", \"T7, CN\"), chọn giờ \"Từ\" – \"Đến\" (bật \"Cả ngày\" nếu tính cả ngày), gõ \"Giá một giờ trong khung\", bấm \"Xong\".\n3. Thêm khung khác nếu cần (tối đa 12). Ngoài các khung, app tính theo \"Giá một giờ\" ở trên. Hai khung trùng giờ thì khung nằm trên được ưu tiên; bấm mũi tên lên để đổi thứ tự, bấm thùng rác để xoá khung.\n4. Bấm \"Lưu\". Muốn áp cho mọi bàn của khu thì chọn \"Cả khu\" trước khi lưu.\n\nKhách chơi vắt qua hai khung thì mỗi phút tính theo giá của khung lúc đó, ví dụ 16:30 – 17:30 mà từ 17:00 giá 80.000 đ thì tính 30 phút giá thường + 30 phút giá 80.000. Khung qua nửa đêm (ví dụ 22:00 – 02:00) tính theo ngày bắt đầu khung. Khung giá theo giờ Việt Nam."
   },
   {
    "id": "tinh-gio#cac-viec-thuong-lam-gia-ngay-le-tet-30-4-2-9",

@@ -2194,6 +2194,21 @@ export const noiTiepHuongDan = (question: string): boolean => {
     /^(?:(?:o |no |the |vay |ma )?(?:cho nao|o dau|dau|nut nao|muc nao|man nao)\b.{0,14}|.{0,28}\b(?:k|ko|khong|hem|hong|hok|chua|chang|cha) (?:tim )?thay\b.{0,16}|(?:so|buoc) \d{1,2}\b.{0,16})$/.test(q);
 };
 
+/** 02/12 Demo ("phòng vip hát 200k/h còn phòng thường 150k, cài sao" bị gắn "Số trên là của 30 ngày qua"): mọi số tiền / số lượng
+ *  trong câu trả lời đều là số người hỏi tự đưa → không phải số của kỳ. */
+export function soChiTuCauHoi(answer: string, question: string): boolean {
+  const so = (x: string) => Number(x.replace(/[.,]/g, ''));
+  const hoi = new Set<number>();
+  for (const m of question.matchAll(/(\d[\d.,]*)\s*(k|nghìn|ngàn|tr|triệu)?(?!\p{L})/giu)) {
+    const n = so(m[1]), u = (m[2] ?? '').toLowerCase();
+    hoi.add(n);
+    if (u === 'k' || u === 'nghìn' || u === 'ngàn') hoi.add(n * 1000);
+    if (u === 'tr' || u === 'triệu') hoi.add(n * 1e6);
+  }
+  const tra = [...answer.matchAll(/(\d[\d.,]*)\s*(?:đ(?!\p{L})|đồng|đơn|phần|ly(?!\p{L})|khách|triệu|%)/giu)].map((m) => so(m[1]));
+  return tra.length > 0 && tra.every((n) => hoi.has(n));
+}
+
 export function ghiKy(answer: string, nhan: string | undefined, question: string, now: Date = new Date()): string {
   if (!nhan || coNeuKy(question, now)) return answer;
   // hỏi tồn kho là số hiện tại; hỏi cách dùng thì số trong câu trả lời không phải số của quán
@@ -2204,6 +2219,7 @@ export function ghiKy(answer: string, nhan: string | undefined, question: string
   if (chiHoiThoiTiet(question)) return answer;
   // \b không dùng được sau "đ" (JS coi đ không phải chữ)
   if (!/\d[\d.,]*\s*(?:đ(?!\p{L})|đồng|đơn|phần|ly(?!\p{L})|khách|triệu|%)/iu.test(answer)) return answer;
+  if (soChiTuCauHoi(answer, question)) return answer;
   const dau = nhan.split('(')[0].trim().toLowerCase();
   // 06/11: "30 ngày qua (8/10–6/11)" từng coi chữ "tháng 11" là đã nói kỳ; "từ đầu tháng", "1–6/11" thì lại ghi thừa
   const thang = /^tháng/.test(dau) ? /(\d{1,2})(?:\/\d{4})?\)$/.exec(nhan)?.[1] : undefined;
@@ -2213,6 +2229,20 @@ export function ghiKy(answer: string, nhan: string | undefined, question: string
   const tl = answer.normalize('NFC').toLowerCase().replace(/việc tuần này/g, '');
   if (khoa.some((k) => tl.includes(k)) || /\b\d{1,2}\s*[–-]\s*\d{1,2}\/\d{1,2}/.test(tl)) return answer;
   return `${answer}\n\nSố trên là của ${nhan.charAt(0).toLowerCase()}${nhan.slice(1)}.`;
+}
+
+/** 02/12 Demo: "… bấm "Mở bàn" trên thẻ bàn 3 là bắt đầu tính giờ ạ. The clock starts when the table is opened." — GPT lọt câu
+ *  tiếng Anh → gỡ câu đó (câu chỉ chữ không dấu, ≥ 4 từ, có ≥ 2 từ tiếng Anh thông dụng). */
+const TU_ANH = /\b(?:the|is|are|was|were|when|will|you|your|and|of|it|this|that|with|please|starts?|opened|can|be|has|have)\b/gi;
+export function boCauTiengAnh(s: string, question = ''): string {
+  // người hỏi xin tiếng Anh (caption, bảng giá song ngữ…) → giữ
+  if (/\b(?:tieng anh|english|song ngu|dich)\b/.test(boDauVc(question))) return s;
+  const laAnh = (c: string) => /^[A-Za-z0-9 ,'’"()\-:;/]+[.!?]?$/.test(c) && c.split(/\s+/).length >= 4 && (c.match(TU_ANH) ?? []).length >= 2;
+  return s.split('\n').map((dong) => {
+    const cau = dong.split(/(?<=[.!?])\s+/);
+    const giu = cau.filter((c) => !laAnh(c.trim()));
+    return giu.length === cau.length ? dong : giu.join(' ');
+  }).join('\n');
 }
 
 export function plainAnswer(s: string): string {

@@ -32,6 +32,7 @@ import {
   muaLonVaDoanhThu,
   thoiTietVoiSoQuan,
   ghiKy,
+  boCauTiengAnh,
   ADVICE_PROMPT,
   SYSTEM_PROMPT,
   blockReason,
@@ -955,7 +956,7 @@ Deno.serve(async (req) => {
       await finish(logId, { model: kind, status: 'error', latency_ms: latency, input_tokens: inTok, output_tokens: outTok, cost_usd: cost, answer: 'EMPTY' });
       return json(502, { error: 'AI_EMPTY_ANSWER' });
     }
-    answer = ghiNguonThoiTiet(ghiApTay(ghiKy(answer, kyHoi, r.question)), !!thoiTiet);
+    answer = ghiNguonThoiTiet(ghiApTay(ghiKy(boCauTiengAnh(answer, r.question), kyHoi, r.question)), !!thoiTiet);
     const refused = modelRefused(answer);
     if (pRut && boNhoDs && !refused) {
       // chờ lượt rút thêm tối đa 1,5 giây; chưa xong thì vẫn ghi nền, chỉ không báo được trong câu này

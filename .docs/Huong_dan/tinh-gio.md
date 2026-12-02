@@ -56,7 +56,7 @@ Quán muốn tính tiền theo giờ chơi (theo tiếng): bật tính giờ cho
 Cài giá mỗi giờ (mỗi tiếng, ví dụ 60k một tiếng) cho bàn bi da, phòng hát, sân ở đâu:
 1. Ở màn Các hoạt động tính giờ, bấm **"Đặt giá"** ở bàn ghi **"Chưa đặt giá giờ"**. Bàn ở màn Quản lý Bàn, hoặc bàn đã có giá: **giữ lâu** vào bàn đang trống, chọn **"Đặt giá giờ"** (dòng nhỏ bên dưới ghi "Chưa tính giờ" hoặc giá đang dùng).
 2. Gõ số tiền vào ô **"Giá một giờ"**, ví dụ 60000, hoặc bấm một mức ở hàng **"Chọn nhanh"** (mức có dấu tích là giá quán đang dùng). Bên dưới ô giá app tính sẵn ví dụ khách vào lúc này chơi 25 phút, 47 phút, 1 giờ 40 phải trả bao nhiêu (đã theo khung giá và cách làm tròn đang cài).
-3. Muốn đặt cùng giá cho mọi bàn của khu thì bấm **"Cả khu · … bàn"**; không thì để **"Chỉ …"** (tên bàn).
+3. Mỗi bàn, phòng, sân có giá riêng: ví dụ phòng VIP 200k một giờ, phòng thường 150k thì đặt giá cho từng phòng. Muốn đặt cùng giá cho mọi bàn của khu thì bấm **"Cả khu · … bàn"**; không thì để **"Chỉ …"** (tên bàn).
 4. Bấm nút **"Lưu"** ở dưới cùng.
 
 App tự tạo trong Kho hàng một món tên "Giờ chơi 60.000 đ/giờ", danh mục "Tiền giờ"; mỗi mức giá là một món (món tạo từ trước có thể mang tên "Tiền giờ 60.000 đ", vẫn dùng bình thường). Không cần vào Kho hàng tạo trước.
@@ -64,7 +64,7 @@ App tự tạo trong Kho hàng một món tên "Giờ chơi 60.000 đ/giờ", da
 > Chỉ Chủ quán và Quản lý đặt được giá giờ. Bàn đang có khách tính giờ thì chưa đổi được giá giờ; tính tiền xong mới đổi.
 
 ### Giá theo khung giờ (giờ tối, cuối tuần đắt hơn)
-Muốn buổi tối hoặc thứ Bảy, Chủ nhật tính giá khác:
+Muốn buổi tối hoặc thứ Bảy, Chủ nhật tính giá khác ban ngày, ví dụ sau 6 giờ tối (18h) sân 150k một giờ, ban ngày 100k:
 1. Mở hộp **"Đặt giá giờ"** của bàn (như mục trên), bấm dòng **"Giá theo giờ & làm tròn"** để mở ra.
 2. Bấm **"Thêm khung giá"**. Chọn ngày áp dụng (bấm từng ngày T2…CN, hoặc nút nhanh **"Mọi ngày"**, **"T2–T6"**, **"T7, CN"**), chọn giờ **"Từ"** – **"Đến"** (bật **"Cả ngày"** nếu tính cả ngày), gõ **"Giá một giờ trong khung"**, bấm **"Xong"**.
 3. Thêm khung khác nếu cần (tối đa 12). Ngoài các khung, app tính theo **"Giá một giờ"** ở trên. Hai khung trùng giờ thì khung nằm trên được ưu tiên; bấm mũi tên lên để đổi thứ tự, bấm thùng rác để xoá khung.

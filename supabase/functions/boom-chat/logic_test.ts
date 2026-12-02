@@ -35,6 +35,8 @@ import {
   goTat,
   khongXemDuoc,
   ghiKy,
+  boCauTiengAnh,
+  soChiTuCauHoi,
   loaiCau,
   khuyenNguoc,
   MAU_LOAI,
@@ -2850,4 +2852,22 @@ Deno.test('Lô 2 giai đoạn 2: loại hình quán, combo, giờ lẻ tẻ còn
   assert(kichBanGia(hai, 'có nên tăng giá trà sữa bơ đậu phộng thêm 5 nghìn không').includes('món "Trà Sữa Bơ Đậu Phộng" bán 120 phần'));
   // hai món khác tên (tên gọi tắt dài bằng nhau) cùng được nhắc → như cũ: không tự chọn, không báo "chưa rõ"
   assertEquals(kichBanGia(parseFacts({ ...goc, groups: [nhom('Đồ uống', [it('Trà Sữa Truyền Thống', 415, 45000), it('Trà Đào Cam Sả', 348, 26000)])] })!, 'có nên tăng giá trà sữa với trà đào thêm 5 nghìn không'), '');
+});
+
+Deno.test('02/12 Demo: gỡ câu tiếng Anh lọt vào câu trả lời', () => {
+  const a = 'Dạ Anh, ở màn “Các hoạt động tính giờ”, bấm “Mở bàn” trên thẻ bàn 3 đang trống là bắt đầu tính giờ ạ. The clock starts when the table is opened.';
+  assertEquals(boCauTiengAnh(a), 'Dạ Anh, ở màn “Các hoạt động tính giờ”, bấm “Mở bàn” trên thẻ bàn 3 đang trống là bắt đầu tính giờ ạ.');
+  assertEquals(boCauTiengAnh(a, 'xin câu tiếng Anh giới thiệu quán'), a);
+  // giữ: danh sách đánh số, tên tiếng Anh ngắn, câu có chữ Việt
+  for (const x of ['1. Ở Trang chủ, bấm "Sửa".\n2. Chọn "Thêm".', 'Dạ Anh, mở Grab Shop rồi bấm OK ạ.', 'Bấm Wi-Fi, chọn mạng của quán.', 'Menu Facebook Page', 'Đăng ký Zalo OA ạ.']) assertEquals(boCauTiengAnh(x), x);
+});
+
+Deno.test('02/12 Demo: số trong câu trả lời là số người hỏi đưa → không gắn kỳ', () => {
+  const now = new Date('2026-12-02T12:00:00+07:00');
+  const a = 'Dạ Anh, mức 200.000đ/giờ cho phòng VIP và 150.000đ/giờ cho phòng thường là giá Anh vừa đưa ạ.';
+  assertEquals(soChiTuCauHoi(a, 'phòng vip hát 200k/h còn phòng thường 150k, cài sao'), true);
+  assertEquals(ghiKy(a, '30 ngày qua (3/11/2026–2/12/2026)', 'phòng vip hát 200k/h còn phòng thường 150k, cài sao', now), a);
+  // có số của quán (không có trong câu hỏi) → vẫn gắn kỳ
+  assertEquals(soChiTuCauHoi('Trà đào bán 14 phần, 420.000đ.', 'món nào bán chạy'), false);
+  assertEquals(soChiTuCauHoi('Đặt 60.000đ, quán đang bán 1.240.000đ.', 'đặt giá 60k'), false);
 });
