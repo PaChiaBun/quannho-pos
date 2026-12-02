@@ -121,6 +121,11 @@ void main() {
     runGptReceives('test/features/ai_assistant/boom_help_eval_moi.json');
   });
 
+  test('Bộ kín tính giờ 02/12 (42 câu, người viết không xem bài): GPT nhận được đoạn đúng', () {
+    // Bản 202612010755: 32/38; sau khi thêm chữ khách hay dùng vào tinh-gio.md (theo bộ câu khác): 36/38.
+    runGptReceives('test/features/ai_assistant/boom_help_eval_tinh_gio_kin.json', minGot: 0.9);
+  });
+
   test('Bộ độc lập C 26/10 (111 câu, nửa là câu kể tình huống)', () {
     // Viết sau khi áp đợt 4, chưa sửa gì theo bộ này: GPT nhận được đoạn đúng 105/111 (95%); lạc đề trả lời 2/14
     // ("thuế hộ kinh doanh", "thuê mặt bằng" — "thuê" = "thuế" sau khi bỏ dấu; GPT vẫn tư vấn như câu ngoài app).

@@ -1,0 +1,258 @@
+{
+  "_ghi_chu": "Bộ kín tính giờ 02/12/2026: 42 câu do người viết KHÔNG xem bài hướng dẫn (giả làm chủ quán gõ điện thoại). Không sửa bài theo câu sai của bộ này.",
+  "cases": [
+    {
+      "q": "bat tinh nang tinh gio o dau vay",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-bat-module-cac-hoat-dong-tinh-gio-va-cho",
+        "tinh-gio#cac-hoat-dong-tinh-gio-la-gi"
+      ]
+    },
+    {
+      "q": "app co tinh tien gio bida k",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-bat-module-cac-hoat-dong-tinh-gio-va-cho",
+        "tinh-gio#cac-hoat-dong-tinh-gio-la-gi"
+      ]
+    },
+    {
+      "q": "mình mở quán karaoke, muốn tính tiền theo giờ thì làm sao",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-bat-module-cac-hoat-dong-tinh-gio-va-cho",
+        "tinh-gio#cac-hoat-dong-tinh-gio-la-gi"
+      ]
+    },
+    {
+      "q": "dat gia gio cho ban 1 la 60k/h dc k",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-dat-gia-gio-cho-ban-phong-san",
+        "tinh-gio#cac-viec-thuong-lam-doi-gia-moi-gio"
+      ]
+    },
+    {
+      "q": "sân cầu lông e muốn đặt giá 120k 1 giờ, set ở đâu",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-dat-gia-gio-cho-ban-phong-san",
+        "tinh-gio#cac-viec-thuong-lam-doi-gia-moi-gio"
+      ]
+    },
+    {
+      "q": "phòng vip hát 200k/h còn phòng thường 150k, cài sao",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-dat-gia-gio-cho-ban-phong-san",
+        "tinh-gio#cac-viec-thuong-lam-doi-gia-moi-gio"
+      ]
+    },
+    {
+      "q": "toi muon gia gio buoi toi cao hon ban ngay",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-gia-theo-khung-gio-gio-toi-cuoi-tuan-dat"
+      ]
+    },
+    {
+      "q": "sau 6h tối sân tính 150k, ban ngày 100k thôi, có cài dc ko",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-gia-theo-khung-gio-gio-toi-cuoi-tuan-dat"
+      ]
+    },
+    {
+      "q": "cuoi tuan gia cao hon dc ko a",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-gia-theo-khung-gio-gio-toi-cuoi-tuan-dat"
+      ]
+    },
+    {
+      "q": "le tet gia gap doi thi set kieu gi",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-gia-ngay-le-tet-30-4-2-9"
+      ]
+    },
+    {
+      "q": "bán gói 10 giờ chơi giá rẻ hơn lẻ dc k",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-ban-goi-gio-vi-du-2-gio-100-000-d"
+      ]
+    },
+    {
+      "q": "khach mua goi 5 gio roi, tru gio sao",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-ban-goi-gio-vi-du-2-gio-100-000-d"
+      ]
+    },
+    {
+      "q": "chơi chưa tới 15p vẫn tính 30p, làm tròn ở đâu",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-lam-tron-theo-block-choi-toi-thieu"
+      ]
+    },
+    {
+      "q": "muon choi toi thieu 1 tieng moi tinh tien",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-lam-tron-theo-block-choi-toi-thieu"
+      ]
+    },
+    {
+      "q": "khách vào bàn 3 bắt đầu tính giờ bấm chỗ nào",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-mo-ban-va-xem-dong-ho"
+      ]
+    },
+    {
+      "q": "xem khach choi dc bao lau roi",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-mo-ban-va-xem-dong-ho",
+        "tinh-gio#man-hinh-gom-nhung-gi"
+      ]
+    },
+    {
+      "q": "khách về rồi tính tiền sao a",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-tinh-tien-ban-tinh-gio"
+      ]
+    },
+    {
+      "q": "tiền giờ app tính ra sao, theo phút hay theo giờ",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-tien-gio-tinh-the-nao"
+      ]
+    },
+    {
+      "q": "khách đang chơi bàn 2 muốn qua bàn 5 chuyển dc k",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-chuyen-ban-gop-ban-khi-dang-tinh-gio"
+      ]
+    },
+    {
+      "q": "doi phong karaoke giua chung do loa hu thi tinh gio sao",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-chuyen-ban-gop-ban-khi-dang-tinh-gio"
+      ]
+    },
+    {
+      "q": "gộp 2 bàn bida lại tính chung 1 bill dc ko",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-chuyen-ban-gop-ban-khi-dang-tinh-gio"
+      ]
+    },
+    {
+      "q": "khách quen e muốn miễn tiền giờ, bỏ đi dc ko",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-bo-tien-gio-cho-khach"
+      ]
+    },
+    {
+      "q": "nhan vien mo nham ban roi, xoa gio sao",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-huy-ban-tinh-gio"
+      ]
+    },
+    {
+      "q": "khach goi dat san truoc cho toi mai, nhap o dau",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-dat-truoc-san-ban-phong"
+      ]
+    },
+    {
+      "q": "đặt phòng trước 7h tối thứ 7 làm sao",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-dat-truoc-san-ban-phong"
+      ]
+    },
+    {
+      "q": "nhận cọc 50k khi khách đặt sân ghi vào đâu",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-nhan-tien-coc-khi-khach-dat"
+      ]
+    },
+    {
+      "q": "khach da coc roi luc tra tien tru ra sao",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-thanh-toan-ban-cua-khach-da-coc"
+      ]
+    },
+    {
+      "q": "khách đặt sân cọc rồi mà hủy, tiền cọc xử lý sao",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-khach-huy-hoac-khong-den-khi-da-coc"
+      ]
+    },
+    {
+      "q": "khach coc roi k den, e giu coc dc k",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-khach-huy-hoac-khong-den-khi-da-coc"
+      ]
+    },
+    {
+      "q": "có khách thuê sân cố định thứ 4 hàng tuần, đặt 1 lần dc k",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-dat-lich-co-dinh-hang-tuan-cho-khach-que"
+      ]
+    },
+    {
+      "q": "khach dat truoc toi noi roi, mo ban tu lich dat sao",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-khach-dat-truoc-da-den"
+      ]
+    },
+    {
+      "q": "khách đến trễ 30p thì giờ tính từ lúc nào",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-tien-gio-cua-khach-dat-truoc"
+      ]
+    },
+    {
+      "q": "app nhac minh goi khach truoc gio dat dc k",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-nhac-goi-khach-truoc-gio-dat"
+      ]
+    },
+    {
+      "q": "xem gio nao dong khach nhat o dau",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-bao-cao-tinh-gio-gio-dong-khach-theo-ban"
+      ]
+    },
+    {
+      "q": "doanh thu tien gio thang nay xem sao",
+      "expect": [
+        "tinh-gio#cac-viec-thuong-lam-bao-cao-tinh-gio-gio-dong-khach-theo-ban",
+        "tinh-gio#cac-viec-thuong-lam-xem-tien-gio-trong-bao-cao"
+      ]
+    },
+    {
+      "q": "the ban bam mo roi ma dong ho k chay",
+      "expect": [
+        "tinh-gio#loi-the-ban-khong-hien-dong-ho-du-ban-co-gia-gio"
+      ]
+    },
+    {
+      "q": "nhân viên có sửa giá giờ dc ko, e sợ nó tự đổi",
+      "expect": [
+        "tinh-gio#loi-chi-chu-quan-quan-ly-dat-duoc-gia-gio",
+        "tinh-gio#cac-viec-thuong-lam-doi-gia-moi-gio"
+      ]
+    },
+    {
+      "q": "dat san bi trung gio bao loi la sao",
+      "expect": [
+        "tinh-gio#loi-dat-truoc-bao-trung-gio-voi-luot-dat-cua"
+      ]
+    },
+    {
+      "q": "nên mở quán bida ở khu nào đông sinh viên thì lời",
+      "expect": []
+    },
+    {
+      "q": "luật 8 bi ăn bi cuối thì thắng hay thua vậy",
+      "expect": []
+    },
+    {
+      "q": "mai troi mua k a, san ngoai troi co nen mo",
+      "expect": []
+    },
+    {
+      "q": "giá điện tăng quá, quán karaoke nên tăng giá bán nước hay giờ hát",
+      "expect": []
+    }
+  ]
+}

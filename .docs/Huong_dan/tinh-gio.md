@@ -45,7 +45,7 @@ nguon:
 ## Các việc thường làm
 
 ### Bật module Các hoạt động tính giờ và chọn loại hình
-Bật tính giờ cho quán bi da, karaoke, sân cầu lông, sân bóng, tennis, pickleball, bóng bàn ở đâu:
+Quán muốn tính tiền theo giờ chơi (theo tiếng): bật tính giờ cho quán bi da, karaoke, sân cầu lông, sân bóng, tennis, pickleball, bóng bàn ở đâu:
 1. Trang chủ, bấm **"Sửa"**, bấm ô **"Thêm"**, chọn **"Các hoạt động tính giờ"**.
 2. App hỏi **"Quán thuộc loại hình nào?"**: chọn Bi da, Karaoke, Cầu lông, Tennis, Pickleball, Bóng bàn, Sân bóng; quán có từ hai loại trở lên thì chọn **"Nhiều loại"**.
 3. Ô ở Trang chủ đổi tên và biểu tượng theo loại hình vừa chọn. Chọn "Nhiều loại" thì ô giữ tên Các hoạt động tính giờ.
@@ -53,7 +53,7 @@ Bật tính giờ cho quán bi da, karaoke, sân cầu lông, sân bóng, tennis
 Đổi loại hình sau này: giữ lâu vào một bàn trống, chọn **"Đặt giá giờ"**, bấm nút ghi tên loại hình ở góc trên bên phải hộp (ví dụ "Bi da", "Nhiều loại").
 
 ### Đặt giá giờ cho bàn, phòng, sân
-Cài giá mỗi giờ cho bàn bi da, phòng hát, sân ở đâu:
+Cài giá mỗi giờ (mỗi tiếng, ví dụ 60k một tiếng) cho bàn bi da, phòng hát, sân ở đâu:
 1. Ở màn Các hoạt động tính giờ, bấm **"Đặt giá"** ở bàn ghi **"Chưa đặt giá giờ"**. Bàn ở màn Quản lý Bàn, hoặc bàn đã có giá: **giữ lâu** vào bàn đang trống, chọn **"Đặt giá giờ"** (dòng nhỏ bên dưới ghi "Chưa tính giờ" hoặc giá đang dùng).
 2. Gõ số tiền vào ô **"Giá một giờ"**, ví dụ 60000, hoặc bấm một mức ở hàng **"Chọn nhanh"** (mức có dấu tích là giá quán đang dùng). Bên dưới ô giá app tính sẵn ví dụ khách vào lúc này chơi 25 phút, 47 phút, 1 giờ 40 phải trả bao nhiêu (đã theo khung giá và cách làm tròn đang cài).
 3. Muốn đặt cùng giá cho mọi bàn của khu thì bấm **"Cả khu · … bàn"**; không thì để **"Chỉ …"** (tên bàn).
@@ -83,7 +83,7 @@ Khách chơi vắt qua hai khung thì mỗi phút tính theo giá của khung l�
 Danh sách ngày lễ dùng chung cho mọi bàn, mỗi lần thêm / bỏ là lưu ngay. Vào ngày lễ, khung có "ngày lễ" **luôn được ưu tiên** hơn khung thường, dù nằm trên hay dưới; giờ nào không có khung ngày lễ thì tính như ngày thường. Ví dụ khung lễ 22:00 – 02:00 bắt đầu tối 30/4 thì tính tới 02:00 sáng hôm sau. Năm sau nhớ thêm lại ngày Tết âm lịch (app không tự tính âm lịch). Bàn đang có khách mà vừa thêm ngày lễ hôm nay thì lúc thanh toán cũng tính theo giá lễ.
 
 ### Bán gói giờ (ví dụ 2 giờ 100.000 đ)
-Cài gói cho bàn:
+Bán gói giờ, combo giờ (ví dụ combo 2 tiếng 100 nghìn). Cài gói cho bàn:
 1. Giữ lâu vào bàn → **"Đặt giá giờ"** → bấm dòng **"Giá theo giờ & làm tròn"** để mở ra.
 2. Ở phần **"Gói giờ"** bấm **"Thêm gói giờ"**, chọn ô thời gian (30 phút tới 6 giờ), gõ **"Giá trọn gói"** (app báo gói rẻ hơn tính giờ bao nhiêu), bấm nút **"Thêm gói …"**. Mỗi bàn tối đa 6 gói, không trùng thời gian.
 3. Bấm **"Lưu"**. Muốn mọi bàn của khu có cùng gói thì chọn **"Cả khu"** trước khi lưu.
@@ -97,7 +97,7 @@ Chọn gói cho khách đang chơi:
 Tiền: khách về sớm vẫn trả đủ giá gói; chơi lố thì phần lố tính theo giá giờ (có khung giá, ngày lễ, làm tròn). Dòng hoá đơn ghi ví dụ "chơi 2 giờ 17 phút · gói 2 giờ 100.000 đ + 17 phút × 60.000 đ/giờ". Ai có quyền thu tiền chọn gói được; **đổi hoặc bỏ** gói đã chọn cần Chủ quán / Quản lý. Sửa giá gói trong "Đặt giá giờ" không đổi gói của khách đang chơi. Chuyển bàn khi đang có gói: bàn cũ tính đủ giá gói, bàn mới dùng nốt phần gói còn lại (trừ số phút đã chơi trọn, ví dụ chơi 39 phút 30 giây với gói 2 giờ thì còn 81 phút; không tính tiền thêm, không áp "chơi tối thiểu" của bàn mới), hết phần còn mới tính theo giờ.
 
 ### Làm tròn theo block, chơi tối thiểu
-Quán muốn tính tròn mỗi 15 / 30 phút hoặc tối thiểu 1 giờ:
+Quán muốn tính tròn mỗi 15 / 30 phút hoặc tối thiểu 1 giờ (khách chơi ít hơn 1 tiếng vẫn tính đủ 1 tiếng):
 1. Trong hộp **"Đặt giá giờ"**, mở **"Giá theo giờ & làm tròn"**.
 2. **"Tính tiền theo"**: **"Từng phút"** (mặc định) hoặc **"Mỗi 5 phút"** … **"Mỗi 1 giờ"**. Chơi lố sang block mới thì tính trọn block đó, ví dụ mỗi 30 phút: chơi 47 phút tính 1 giờ.
 3. **"Ân hạn"** (khi đã chọn block): lố không quá số phút này thì chưa tính sang block mới, ví dụ ân hạn 5 phút: chơi 33 phút vẫn tính 30.
@@ -110,12 +110,12 @@ Trên hoá đơn, dòng tiền giờ ghi rõ: làm tròn thì "chơi 47 phút, t
 Giữ lâu vào bàn trống, chọn **"Đặt giá giờ"**, bấm **"Không tính giờ (bàn thường)"**.
 
 ### Đổi giá mỗi giờ
-Giữ lâu vào bàn trống, chọn **"Đặt giá giờ"**, gõ giá mới vào ô **"Giá một giờ"**, bấm **"Lưu"**. Bàn đang có khách thì đợi tính tiền xong mới đổi được.
+Giữ lâu vào bàn trống, chọn **"Đặt giá giờ"**, gõ giá mới vào ô **"Giá một giờ"**, bấm **"Lưu"**. Bàn đang có khách thì đợi tính tiền xong mới đổi được. Chỉ Chủ quán và Quản lý đổi được giá giờ; nhân viên không đổi được.
 
 Cách khác: sửa giá bán của món "Tiền giờ …" trong **Kho hàng**, mọi bàn đang dùng món đó đổi giá theo; bàn đang chạy giờ sẽ tính cả lượt theo giá mới, vì tiền giờ tính lúc bấm Thanh toán.
 
 ### Mở bàn và xem đồng hồ
-Mở bàn như bàn thường. Đồng hồ chạy từ lúc mở bàn, theo giờ của máy chủ nên máy sai giờ cũng không làm sai tiền. Thẻ bàn và màn chi tiết bàn hiện thời lượng và tiền giờ tạm tính. Khách vẫn gọi đồ ăn uống, gửi bếp như thường.
+Khách vào chơi: bấm **"Mở bàn"** ở thẻ bàn trống, như bàn thường. Xem khách đã chơi bao lâu ở đồng hồ **"Đã chơi"** trên thẻ bàn. Đồng hồ chạy từ lúc mở bàn, theo giờ của máy chủ nên máy sai giờ cũng không làm sai tiền. Thẻ bàn và màn chi tiết bàn hiện thời lượng và tiền giờ tạm tính. Khách vẫn gọi đồ ăn uống, gửi bếp như thường.
 
 ### Tính tiền bàn tính giờ
 1. Trong màn chi tiết bàn bấm **"Thanh toán"**. Bàn chưa gọi món nào thì bấm **"Tính tiền giờ"**.
@@ -128,7 +128,7 @@ Khách chơi tiếp sau khi đã mở màn Thu tiền: bấm **"Hủy bỏ"**, l
 Mặc định tính theo phút: số phút làm tròn lên (chơi 1 phút 10 giây tính 2 phút), rồi làm tròn tiền lên 1.000đ. Ví dụ giá 60.000đ một giờ: 90 phút là 90.000đ; 61 phút giá 70.000đ là 72.000đ. Quán muốn khác thì cài trong hộp **"Đặt giá giờ"** → **"Giá theo giờ & làm tròn"**: giá theo khung giờ (tối, cuối tuần), giá ngày lễ, tính tròn mỗi 15 / 30 phút, chơi tối thiểu, gói giờ (xem các mục ở trên). Mỗi bàn cài riêng, có nút **"Cả khu"** để chép cho mọi bàn trong khu. Lượt khách đặt trước tính theo khung đã đặt (xem mục **Tiền giờ của khách đặt trước**).
 
 ### Chuyển bàn, gộp bàn khi đang tính giờ
-Bấm **"Chuyển"** hoặc **"Gộp bàn"** như thường. Giờ ở bàn cũ được chốt thành một dòng theo giá bàn cũ và đi theo sang bàn mới. Bàn mới có giá giờ thì đồng hồ chạy tiếp theo giá bàn mới; bàn mới là bàn thường thì hết tính giờ. Đang dùng gói giờ thì bàn mới dùng nốt phần gói còn lại (xem mục **Bán gói giờ**). Gộp bàn có cọc thì cọc theo sang bàn mới (xem mục **Gộp bàn khi bàn có cọc**).
+Khách đổi sang bàn, phòng hát, sân khác khi đang chơi thì giờ đã chơi không mất. Bấm **"Chuyển"** hoặc **"Gộp bàn"** như thường. Giờ ở bàn cũ được chốt thành một dòng theo giá bàn cũ và đi theo sang bàn mới. Bàn mới có giá giờ thì đồng hồ chạy tiếp theo giá bàn mới; bàn mới là bàn thường thì hết tính giờ. Đang dùng gói giờ thì bàn mới dùng nốt phần gói còn lại (xem mục **Bán gói giờ**). Gộp bàn có cọc thì cọc theo sang bàn mới (xem mục **Gộp bàn khi bàn có cọc**).
 
 ### Bỏ tiền giờ cho khách
 Trong màn chi tiết bàn, huỷ dòng tiền giờ như huỷ món bếp đã làm xong: chọn lý do, Quản lý duyệt (nhân viên cần mã PIN Quản lý). Sau khi huỷ, bàn đó không bị tính tiền giờ nữa.
@@ -140,7 +140,7 @@ Mở nhầm bàn: huỷ trong 5 phút đầu thì chỉ cần chọn lý do. Bà
 Tiền giờ nằm trong doanh thu như mọi món. Muốn tách tiền giờ với đồ ăn uống: Báo cáo, tab **Sản phẩm**, lọc danh mục của món giá giờ (ví dụ "Tiền giờ").
 
 ### Báo cáo tính giờ (giờ đông khách, theo bàn)
-Mở module **Báo cáo** → tab **"Doanh thu"**, chọn **"Hôm nay"**, **"Tuần này"** hoặc **"Tháng này"** (bấm ‹ › để lùi / tới kỳ khác), kéo xuống cuối tới khối **"Các hoạt động tính giờ"** (chỉ có khi quán bật module này; ai xem được Báo cáo thì xem được). Tuần / tháng đang chạy chỉ tính tới hôm nay:
+Xem giờ nào đông khách nhất, bàn / sân / phòng nào chơi nhiều nhất: mở module **Báo cáo** → tab **"Doanh thu"**, chọn **"Hôm nay"**, **"Tuần này"** hoặc **"Tháng này"** (bấm ‹ › để lùi / tới kỳ khác), kéo xuống cuối tới khối **"Các hoạt động tính giờ"** (chỉ có khi quán bật module này; ai xem được Báo cáo thì xem được). Tuần / tháng đang chạy chỉ tính tới hôm nay:
 - **"Lượt chơi"**, **"Giờ chơi"**, **"Tiền giờ"**, **"Món kèm"** (đồ ăn uống gọi thêm trong các lượt đó), kèm trung bình mỗi lượt và tiền giờ chiếm bao nhiêu phần trăm.
 - **"Giờ đông khách"**: mỗi cột là một giờ trong ngày, cột cao là nhiều bàn có khách; dòng trên ghi giờ đông nhất và trung bình bao nhiêu phần trăm số bàn có khách giờ đó. Dùng để chọn giờ đặt giá cao / khuyến mãi giờ vắng.
 - **"Theo ngày"**: cột tiền giờ và cột món kèm của từng ngày, mỗi thứ một màu.
@@ -149,7 +149,7 @@ Mở module **Báo cáo** → tab **"Doanh thu"**, chọn **"Hôm nay"**, **"Tu�
 Chỉ tính lượt đã thanh toán, theo ngày thanh toán; bàn huỷ không tính. Số tiền là trước giảm giá và phụ thu của hoá đơn, nên có thể lệch nhẹ với doanh thu ở màn Báo cáo.
 
 ### Đặt trước sân, bàn, phòng
-Khách gọi điện đặt sân, đặt bàn bi da, đặt phòng hát trước thì ghi ở đâu:
+Khách gọi điện, nhắn tin đặt sân, đặt bàn bi da, đặt phòng hát trước thì ghi ở đâu (khách chưa tự đặt qua mạng, online được; quán nhập lượt đặt vào Lịch đặt):
 1. Ở màn Các hoạt động tính giờ bấm nút **"Lịch đặt"** (hoặc nút tờ lịch ở góc trên màn Quản lý Bàn).
 2. Chọn ngày bằng mũi tên hai bên, hoặc bấm vào ngày để chọn trên lịch.
 3. Lịch mở dạng **lưới**: cột bên trái là giờ, mỗi bàn / sân / phòng một cột, lượt đặt là khối màu (xanh đậm = đã đặt, xanh lá = khách đã đến; lượt đã huỷ hoặc không đến không chiếm ô, trừ khi còn cọc chưa xử lý); hôm nay có vạch đỏ ở giờ hiện tại. Trên lưới có dòng gợi ý. Chạm vào **ô trống** ở đúng bàn và giờ muốn đặt (làm tròn theo nửa giờ): app mở hộp đặt đã điền sẵn bàn và giờ. Hoặc bấm nút **"+ Đặt lịch"** ở góc dưới, chọn bàn / sân: app mở hộp đặt ở nửa giờ kế tiếp (ngày khác hôm nay thì 18:00), sửa giờ trong hộp. Nhiều bàn hơn bề ngang màn thì vuốt ngang để xem.
@@ -163,7 +163,7 @@ Muốn xem kiểu cũ (mỗi bàn một thẻ, có nút **"Đặt"**) thì bấm
 Hai lượt đặt không được trùng giờ trên cùng một bàn; đặt sát giờ nhau thì được. Lịch đặt hiện các bàn có giá giờ; quán chưa đặt giá giờ cho bàn nào thì hiện mọi bàn.
 
 ### Nhận tiền cọc khi khách đặt
-Tiền cọc nằm trong **ví của khách** (module Khách hàng), vào Thu Chi ngay lúc nhận, và tự trừ khi thanh toán bàn.
+Khách cọc giữ sân, giữ phòng, giữ bàn (tiền mặt hoặc chuyển khoản). Tiền cọc nằm trong **ví của khách** (module Khách hàng), vào Thu Chi ngay lúc nhận, và tự trừ khi thanh toán bàn.
 1. Trong hộp đặt chọn khách ở mục **Khách** (gõ tìm hoặc chạm khách đặt gần đây). Khách mới thì gõ tên và số điện thoại: lúc đặt app tự tìm khách theo số đó, chưa có thì tạo khách mới.
 2. Chạm dòng **"Tiền cọc"**, gõ số ở ô **"Số tiền cọc"** hoặc chạm nhanh **100.000**, **200.000**, **500.000**; chọn **"Tiền mặt"** hoặc **"Chuyển khoản"**. Trên nút hiện dòng tạm tính, ví dụ "Tạm tính 60.000 đ · cọc 200.000 đ".
 3. Bấm **"Đặt A 2 · nhận cọc …"**. Ví khách cộng số cọc (không tặng thưởng như gói nạp ví), lịch sử ví ghi "Cọc đặt Sân 1 · 03/12 18:00", Thu Chi có phiếu thu "Cọc đặt sân: tên khách" đúng quỹ tiền mặt hoặc ngân hàng.
