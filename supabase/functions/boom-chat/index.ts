@@ -33,6 +33,7 @@ import {
   thoiTietVoiSoQuan,
   ghiKy,
   boCauTiengAnh,
+  tranMoiGio,
   ADVICE_PROMPT,
   SYSTEM_PROMPT,
   blockReason,
@@ -97,6 +98,11 @@ const QUOTA = {
   p_store_usd_day: num('BOOM_STORE_USD_PER_DAY', 0.5),
   p_store_usd_month: num('BOOM_STORE_USD_PER_MONTH', 3),
   p_global_usd_month: num('BOOM_MONTH_USD_CAP', 10),
+};
+// 02/12: quán Demo (thử Boom) được hỏi 80 câu / giờ; quán khác giữ BOOM_USER_PER_HOUR
+const QUAN_THU = {
+  ids: env('BOOM_TEST_STORE_IDS', '00000000-0000-0000-0000-000000009999').split(',').map((x) => x.trim()).filter(Boolean),
+  tran: num('BOOM_TEST_STORE_PER_HOUR', 80),
 };
 // mô hình đời mới (gpt-5.x, gpt-6.x…): không nhận max_tokens / temperature, có mức suy nghĩ (03/11: gpt-6-luna + 'none'
 // chấm kín +3,3 / 16 so gpt-4o-mini, rẻ hơn, ~3,4 giây — .docs/lo-trinh-boom-co-van.md)
@@ -552,6 +558,7 @@ async function reserve(r: { store_id: string; question: string; chunk_ids: strin
       p_chunk_ids: r.chunk_ids,
       p_mode: r.mode,
       ...QUOTA,
+      p_user_per_hour: tranMoiGio(r.store_id, QUOTA.p_user_per_hour, QUAN_THU),
     }),
   }) as { ok: boolean; status: string; id?: string; scope?: string };
 }

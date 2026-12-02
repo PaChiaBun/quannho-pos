@@ -2196,6 +2196,12 @@ export const noiTiepHuongDan = (question: string): boolean => {
 
 /** 02/12 Demo ("phòng vip hát 200k/h còn phòng thường 150k, cài sao" bị gắn "Số trên là của 30 ngày qua"): mọi số tiền / số lượng
  *  trong câu trả lời đều là số người hỏi tự đưa → không phải số của kỳ. */
+/** 02/12 Chủ Quán: "giữ 80 cho quán demo để test thôi còn các quán khác thì giữ nguyên" — trần câu hỏi mỗi giờ của một người:
+ *  quán thử (danh sách ids) lấy trần riêng, quán khác giữ trần chung. Trần riêng chỉ được nâng, không hạ. */
+export function tranMoiGio(storeId: string, chung: number, thu: { ids: readonly string[]; tran: number }): number {
+  return thu.tran > chung && thu.ids.includes(storeId) ? thu.tran : chung;
+}
+
 export function soChiTuCauHoi(answer: string, question: string): boolean {
   const so = (x: string) => Number(x.replace(/[.,]/g, ''));
   const hoi = new Set<number>();

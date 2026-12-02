@@ -37,6 +37,7 @@ import {
   ghiKy,
   boCauTiengAnh,
   soChiTuCauHoi,
+  tranMoiGio,
   loaiCau,
   khuyenNguoc,
   MAU_LOAI,
@@ -2870,4 +2871,12 @@ Deno.test('02/12 Demo: số trong câu trả lời là số người hỏi đưa
   // có số của quán (không có trong câu hỏi) → vẫn gắn kỳ
   assertEquals(soChiTuCauHoi('Trà đào bán 14 phần, 420.000đ.', 'món nào bán chạy'), false);
   assertEquals(soChiTuCauHoi('Đặt 60.000đ, quán đang bán 1.240.000đ.', 'đặt giá 60k'), false);
+});
+
+Deno.test('02/12: trần mỗi giờ riêng cho quán Demo, quán khác giữ nguyên', () => {
+  const thu = { ids: ['00000000-0000-0000-0000-000000009999'], tran: 80 };
+  assertEquals(tranMoiGio('00000000-0000-0000-0000-000000009999', 30, thu), 80);
+  assertEquals(tranMoiGio('a25b40a4-b982-44f9-82c9-2c7567b65a0b', 30, thu), 30);
+  assertEquals(tranMoiGio('00000000-0000-0000-0000-000000009999', 100, thu), 100); // trần riêng không hạ trần chung
+  assertEquals(tranMoiGio('00000000-0000-0000-0000-000000009999', 30, { ids: [], tran: 80 }), 30);
 });
