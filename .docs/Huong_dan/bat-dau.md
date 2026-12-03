@@ -136,14 +136,21 @@ App chưa có màn chốt tiền riêng. Cách đối chiếu:
 2. Từng người thu bao nhiêu: Báo cáo → tab Doanh thu → "Doanh thu theo thu ngân".
 3. Nhân viên ra ca: bài Chấm công, việc "Ra ca".
 
-### 13. App chưa có: đặt bàn trước, đổi ca, nhập món từ Excel, mua 10 tặng 1, giờ vàng tự giảm, xem ai sửa giá, tính hoa hồng
+### 13. App chưa có: đổi ca, nhập món từ Excel, mua 10 tặng 1, giờ vàng tự giảm, xem ai sửa giá, tính hoa hồng
 App hiện chưa có các việc sau, trả lời thẳng là chưa có:
-- Ghi khách đặt bàn trước: chưa có.
 - Nhân viên xin đổi ca, xin nghỉ phép trên app: chưa có.
 - Nhập món hàng loạt từ Excel: chưa có, thêm từng món ở Kho hàng.
 - Mua 10 tặng 1, giờ vàng tự động giảm giá: chưa có. Giảm giá dùng mã giảm giá; khách quen dùng tích điểm.
 - Xem ai đã sửa giá món: chưa có. Lịch sử huỷ món, huỷ bàn thì xem ở Báo cáo, tab Huỷ/Duyệt.
 - Tính hoa hồng, chia phần trăm doanh thu cho nhân viên, thợ: xem bài Tính Lương.
+
+### 13b. Ghi khách đặt bàn trước, giữ bàn, nhận cọc
+Đặt bàn trước, khách gọi giữ bàn, ghi lịch đặt bàn nhà hàng, đặt chỗ, nhận cọc giữ bàn: có từ bản 1.0.9, nằm trong module **Các hoạt động tính giờ**.
+1. Chưa bật module: Trang chủ, bấm **"Sửa"** → **"Thêm"** → **"Các hoạt động tính giờ"**, chọn một loại hình (ví dụ **"Nhiều loại"**).
+2. Quán ăn, nhà hàng không tính tiền giờ: không đặt giá giờ cho bàn nào. Khi không bàn nào có giá giờ, Lịch đặt hiện mọi bàn của quán và bàn vẫn tính tiền như bàn thường.
+3. Mở Lịch đặt: nút hình tờ lịch ở góc trên màn **Quản lý Bàn** (hoặc nút **"Lịch đặt"** ở màn Các hoạt động tính giờ). Chạm ô trống đúng bàn và giờ, ghi tên, số điện thoại khách, giờ đến, tiền cọc nếu có, rồi bấm nút đặt.
+4. Còn 30 phút tới giờ đặt, app bật hộp nhắc gọi khách (khi app đang mở). Khách đến: trong Lịch đặt chạm lượt đặt → **"Khách đã đến: nhận …"**, app mở bàn.
+Chi tiết (cọc, khách không đến, lịch cố định hằng tuần): bài Các hoạt động tính giờ, việc "Đặt trước sân, bàn, phòng". Khách chưa tự đặt bàn qua mạng được.
 
 ### 14. Sao lưu, tải dữ liệu về máy; báo cáo thuế hộ kinh doanh
 1. Dữ liệu nằm trên máy chủ nên không cần tự sao lưu. Muốn lấy tệp về: Thu Chi có nút xuất CSV, mở được bằng Excel; app chưa có nút tải toàn bộ dữ liệu.
@@ -220,6 +227,6 @@ Cài đặt → thẻ quán → "Đổi quán" → chọn quán → nhập mật
 - Bài này phần lớn chỉ dẫn sang bài module; khi đổi tên việc trong bài module thì sửa tên ở đây theo.
 - Việc 5 cố ý không ghi giá gói: gói tin này đi cả vào app App Store / CH Play, nơi không được hiện giá hay đường dẫn trả tiền (`billing_platform.dart`).
 - `_ShiftsTab` / "Sửa giờ ca" trong `nhan_vien_screen.dart` là mã chết (không gắn vào màn nào), `backup_screen` cũng vậy: đừng dạy là có. Thiết kế bill có lựa chọn "SePay API (Tự động confirm)" nhưng `sepayApiKey` không được đọc, nên vẫn ghi app không tự biết tiền về.
-- Việc 13, 14 kiểm mã nguồn 04/11: không có màn đặt bàn, đổi ca, nhập Excel, khuyến mãi theo giờ, nhật ký sửa giá; `backup_screen` không gắn vào màn nào.
+- Việc 13, 14 kiểm mã nguồn 04/11: không có màn đặt bàn (03/12: đặt bàn trước có từ bản 1.0.9 qua Lịch đặt của module Các hoạt động tính giờ, đã bỏ khỏi việc 13 và thêm việc 13b), đổi ca, nhập Excel, khuyến mãi theo giờ, nhật ký sửa giá; `backup_screen` không gắn vào màn nào.
 - Việc 9, 10, 12 kiểm mã nguồn 04/11: không có màn tách bill, sổ nợ khách, chốt tiền, xoá tài khoản; `einvoice_setting_tile` chưa gắn vào màn nào. Khi làm xong việc nào thì bỏ khỏi đây (hoá đơn điện tử đang làm ở phiên khác).
 - Việc 6 mô tả app đang phát hành: bút chì chưa đổi tên trên Trang chủ. Mã nguồn đã sửa (04/11), chờ bản app kế tiếp. Khi phát hành bản đó: sửa việc 6 thành "bút chì đổi tên ở mọi nơi" rồi đăng lại gói; đăng sớm thì app cũ sẽ nghe sai.

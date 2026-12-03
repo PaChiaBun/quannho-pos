@@ -149,7 +149,7 @@ Xem giờ nào đông khách nhất, bàn / sân / phòng nào chơi nhiều nh�
 Chỉ tính lượt đã thanh toán, theo ngày thanh toán; bàn huỷ không tính. Số tiền là trước giảm giá và phụ thu của hoá đơn, nên có thể lệch nhẹ với doanh thu ở màn Báo cáo.
 
 ### Đặt trước sân, bàn, phòng
-Khách gọi điện, nhắn tin đặt sân, đặt bàn bi da, đặt phòng hát trước thì ghi ở đâu (khách chưa tự đặt qua mạng, online được; quán nhập lượt đặt vào Lịch đặt):
+Khách gọi điện, nhắn tin đặt sân, đặt bàn bi da, đặt phòng hát, nhà hàng nhận đặt bàn trước thì ghi ở đâu (khách chưa tự đặt qua mạng, online được; quán nhập lượt đặt vào Lịch đặt):
 1. Ở màn Các hoạt động tính giờ bấm nút **"Lịch đặt"** (hoặc nút tờ lịch ở góc trên màn Quản lý Bàn).
 2. Chọn ngày bằng mũi tên hai bên, hoặc bấm vào ngày để chọn trên lịch.
 3. Lịch mở dạng **lưới**: cột bên trái là giờ, mỗi bàn / sân / phòng một cột, lượt đặt là khối màu (xanh đậm = đã đặt, xanh lá = khách đã đến; lượt đã huỷ hoặc không đến không chiếm ô, trừ khi còn cọc chưa xử lý); hôm nay có vạch đỏ ở giờ hiện tại. Trên lưới có dòng gợi ý. Chạm vào **ô trống** ở đúng bàn và giờ muốn đặt (làm tròn theo nửa giờ): app mở hộp đặt đã điền sẵn bàn và giờ. Hoặc bấm nút **"+ Đặt lịch"** ở góc dưới, chọn bàn / sân: app mở hộp đặt ở nửa giờ kế tiếp (ngày khác hôm nay thì 18:00), sửa giờ trong hộp. Nhiều bàn hơn bề ngang màn thì vuốt ngang để xem.

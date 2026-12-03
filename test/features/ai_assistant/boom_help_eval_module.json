@@ -520,7 +520,7 @@
   {
    "q": "nhân viên xin nghỉ phép trên app được không, mình duyệt ở đâu",
    "expect": [
-    "bat-dau#cac-viec-thuong-lam-13-app-chua-co-dat-ban-truoc-doi-ca-nhap"
+    "bat-dau#cac-viec-thuong-lam-13-app-chua-co-doi-ca-nhap-mon-tu-excel"
    ]
   },
   {
