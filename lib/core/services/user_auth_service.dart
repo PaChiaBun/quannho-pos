@@ -816,14 +816,18 @@ class UserAuthService {
     if (effectiveOnboardingJwt == null) {
       effectiveOnboardingJwt = await posJwtService.getStoredOnboardingJwtFor(userId);
     }
-    if (effectiveOnboardingJwt == null) {
+    // Người đã có quán không xin được Onboarding JWT (máy chủ trả 409, và phiên này bị xoá khi vào
+    // quán): tham gia bằng phiên cửa hàng hiện tại, rồi nhập mật khẩu để xin phiên cho quán mới —
+    // như createStore. Trước 04/12 nhân viên LILY phải lập mỗi quán một tài khoản.
+    final hasOnboarding = effectiveOnboardingJwt != null;
+
+    final db = _db;
+    if (!hasOnboarding && db == null && rpcOverride == null) {
       return CreateStoreResult.error(
         'Phiên đăng ký đã hết hạn. Vui lòng đăng nhập lại để tham gia quán.',
         errorCode: 'ONBOARDING_TOKEN_REQUIRED',
       );
     }
-
-    final db = _db;
     if (db == null && rpcOverride == null) {
       return CreateStoreResult.error('Không kết nối được server.', errorCode: 'NETWORK_ERROR');
     }
@@ -832,8 +836,8 @@ class UserAuthService {
         AppLogger.info('auth', 'Staff store join request initiated with code QN-XXXX');
       } catch (_) {}
 
-      // ‼️ BẮT BUỘC: Áp dụng Onboarding Token vào Supabase client trước khi gọi RPC!
-      final applied = await posJwtService.applyAuthToSupabase(
+      // ‼️ BẮT BUỘC: Áp dụng Onboarding Token vào Supabase client trước khi gọi RPC (nếu có)!
+      final applied = !hasOnboarding || await posJwtService.applyAuthToSupabase(
         effectiveOnboardingJwt,
         allowOnboardingToken: true,
       );
@@ -889,8 +893,22 @@ class UserAuthService {
         isOwner: rpcRes['is_owner'] as bool? ?? false,
       );
 
+      if (!hasOnboarding) {
+        try {
+          unawaited(StaffSyncService.broadcastStaffJoined(storeId: storeId, userId: userId));
+        } catch (_) {}
+        // Đã vào quán; cần mật khẩu để cấp phiên làm việc cho quán mới.
+        return CreateStoreResult.error(
+          'Đã vào quán ${membership.storeName}. Nhập mật khẩu để chuyển sang quán này.',
+          errorCode: 'STORE_PASSWORD_REQUIRED',
+          storeId: storeId,
+          storeCode: storeCodeResult,
+          membership: membership,
+        );
+      }
+
       final exchangeRes = await posJwtService.exchangeStoreJwt(
-        onboardingJwt: effectiveOnboardingJwt,
+        onboardingJwt: effectiveOnboardingJwt!,
         storeId: storeId,
       );
 

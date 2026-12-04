@@ -58,6 +58,8 @@ class _JoinStoreSheetState extends State<_JoinStoreSheet> {
       _error = '';
     });
 
+    // Màn gọi (Cài đặt) có thể bị dựng lại lúc đang nhập mật khẩu: giữ kho provider từ đầu.
+    final container = ProviderScope.containerOf(context, listen: false);
     final session = widget.ref.read(sessionProvider);
     if (session == null) {
       setState(() {
@@ -86,20 +88,20 @@ class _JoinStoreSheetState extends State<_JoinStoreSheet> {
             isOwner: false,
           );
     } else if (res.membership != null && res.storeId?.isNotEmpty == true) {
-      // Membership đã được tạo nhưng exchange JWT thất bại: xác thực lại để
-      // khôi phục đúng store session, không bắt người dùng join lần thứ hai.
+      // Đã vào quán nhưng chưa có phiên cho quán đó (người đã có quán khác, hoặc exchange JWT
+      // thất bại): nhập mật khẩu để cấp phiên, không bắt người dùng join lần thứ hai.
       final pwdCtrl = TextEditingController();
       String? password;
       try {
         password = await showDialog<String>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Xác thực tham gia quán'),
+            title: Text('Vào quán ${res.membership!.storeName}'),
             content: TextField(
               controller: pwdCtrl,
               obscureText: true,
               decoration: const InputDecoration(
-                labelText: 'Nhập mật khẩu để cấp POS JWT cho quán',
+                labelText: 'Nhập mật khẩu đăng nhập của bạn',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -132,8 +134,8 @@ class _JoinStoreSheetState extends State<_JoinStoreSheet> {
 
     if (membership != null) {
       final resolvedMembership = membership;
-      widget.ref.read(sessionProvider.notifier).updateStore(resolvedMembership);
-      widget.ref.invalidate(userActionPermsProvider);
+      container.read(sessionProvider.notifier).updateStore(resolvedMembership);
+      container.invalidate(userActionPermsProvider);
       final navigator = Navigator.of(context);
       navigator.pop(); // đóng sheet
 

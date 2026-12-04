@@ -1818,6 +1818,27 @@ void _showStorePicker(BuildContext context, WidgetRef ref) async {
                     ),
                   ),
                 ],
+          // Nhân viên làm thêm quán khác: nhập mã quán đó ngay tại đây (trước 04/12 chỉ người chưa có
+          // quán mới thấy nút này, nhân viên LILY phải lập mỗi quán một tài khoản).
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                showJoinStoreSheet(context, ref);
+              },
+              icon: const Icon(Icons.link_rounded, size: 18),
+              label: const Text('Kết nối thêm quán (nhập mã quán)'),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Color(0xFF1E1C5E)),
+                foregroundColor: const Color(0xFF1E1C5E),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ),
           const SizedBox(height: 12),
         ],
       ),

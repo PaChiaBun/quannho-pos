@@ -566,6 +566,48 @@ void main() {
       expect(createRes.isSuccess, false);
       expect(createRes.errorCode, 'INVALID_STORE_ID');
     });
+
+    // 04/12: người đã có quán không có Onboarding JWT (máy chủ trả 409) — LILY phải lập mỗi quán một tài khoản.
+    test('21. JoinStoreByCode khi đã có quán: tham gia bằng phiên hiện tại, xin mật khẩu, không đổi phiên onboarding', () async {
+      final calls = <String>[];
+      UserAuthService.rpcOverride = (fn, {params}) async {
+        calls.add(fn);
+        return {
+          'success': true,
+          'store_id': 'store-2',
+          'store_code': 'QN-AB12',
+          'store_name': 'LILY TP',
+          'role': 'cashier',
+          'is_owner': false,
+        };
+      };
+      // Không có onboarding; exchange "thành công" để bắt nếu lỡ gọi tới.
+      final mockJwt = MockPosJwtService(
+        mockExchangeResult: {'success': true, 'token': 'jwt-store-2'},
+      );
+      final res = await UserAuthService.joinStoreByCode(
+        userId: 'user-1',
+        storeCode: 'qn-ab12',
+        jwtService: mockJwt,
+      );
+      expect(calls, ['join_store_by_code_v4']);
+      expect(res.isSuccess, false);
+      expect(res.errorCode, 'STORE_PASSWORD_REQUIRED');
+      expect(res.storeId, 'store-2');
+      expect(res.membership?.storeName, 'LILY TP');
+      expect(res.membership?.role, 'cashier');
+
+      // Mã quán sai vẫn báo đúng lỗi máy chủ, không xin mật khẩu.
+      UserAuthService.rpcOverride = (fn, {params}) async =>
+          {'success': false, 'error_code': 'STORE_NOT_FOUND', 'message': 'Mã quán không tồn tại'};
+      final bad = await UserAuthService.joinStoreByCode(
+        userId: 'user-1',
+        storeCode: 'QN-ZZ99',
+        jwtService: mockJwt,
+      );
+      expect(bad.errorCode, 'STORE_NOT_FOUND');
+      expect(bad.membership, isNull);
+    });
   });
 }
 
