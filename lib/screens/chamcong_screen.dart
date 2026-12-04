@@ -1021,9 +1021,9 @@ class _ChamCongScreenState extends ConsumerState<ChamCongScreen>
           await ch.unsubscribe();
         } catch (_) {}
       } catch (e) {
-        setState(() => _loading = false);
+        if (mounted) setState(() => _loading = false);
       } finally {
-        setState(() => _loading = false);
+        if (mounted) setState(() => _loading = false);
       }
       return;
     }
@@ -1402,9 +1402,9 @@ class _ChamCongScreenState extends ConsumerState<ChamCongScreen>
         await ch.unsubscribe();
       } catch (_) {}
     } catch (e) {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
     } finally {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 }

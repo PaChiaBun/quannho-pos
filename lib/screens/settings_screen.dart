@@ -1540,6 +1540,9 @@ class _SettingsTile extends StatelessWidget {
 // STORE PICKER DIALOG (ĐỔI QUÁN)
 // ─────────────────────────────────────────────────────────────────────────────
 void _showStorePicker(BuildContext context, WidgetRef ref) async {
+  // Màn Cài đặt có thể bị dựng lại lúc đang nhập mật khẩu: `ref` khi đó ném lỗi, quán đã đổi
+  // ở máy chủ mà app không cập nhật (Nhai Nhai PVC 30/11). Giữ kho provider ngay từ đầu.
+  final container = ProviderScope.containerOf(context, listen: false);
   final session = ref.read(sessionProvider);
   if (session == null) return;
 
@@ -1718,8 +1721,8 @@ void _showStorePicker(BuildContext context, WidgetRef ref) async {
                         phone: session?.phone,
                       );
                       if (ok) {
-                        ref.read(sessionProvider.notifier).updateStore(st);
-                        ref.invalidate(userActionPermsProvider);
+                        container.read(sessionProvider.notifier).updateStore(st);
+                        container.invalidate(userActionPermsProvider);
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(

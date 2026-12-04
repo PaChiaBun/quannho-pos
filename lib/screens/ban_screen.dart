@@ -4861,6 +4861,28 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
               'code=${errorCode ?? 'UNKNOWN'}; '
               'message=${serverMessage ?? 'Không có thông báo từ máy chủ'}',
         );
+        // Bàn đã thu ở máy khác (A Đảnh 01/12, 04/12: in tạm tính ở máy này, thu ở máy kia rồi
+        // bấm lại ở đây). Máy chủ đã chặn thu trùng; chỉ cần báo nhẹ và đóng bảng như lúc thành công.
+        if (errorCode == QrErrorCode.sessionAlreadySettled) {
+          await _settlementOpManager.clearPersistent(
+            storeId: storeId,
+            sessionId: widget.session.id,
+          );
+          if (!mounted) return;
+          ref.invalidate(activeSessionsProvider);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Bàn ${widget.table.label} đã được thanh toán rồi (có thể ở máy khác). Không thu thêm.',
+                style: GoogleFonts.plusJakartaSans(),
+              ),
+              backgroundColor: const Color(0xFFD97706),
+              duration: const Duration(seconds: 5),
+            ),
+          );
+          Navigator.of(context).pop();
+          return;
+        }
         if (errorCode == QrErrorCode.financialQuoteChanged) {
           if (!allowQuoteReconfirmation) {
             await _settlementOpManager.clearPersistent(
