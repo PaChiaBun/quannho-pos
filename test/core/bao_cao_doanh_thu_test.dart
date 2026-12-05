@@ -28,6 +28,15 @@ void main() {
       expect(r.ky.den, DateTime(2030, 3, 1)); // tháng 2 chỉ 28 ngày
     });
 
+    test('tháng đã hết: so trọn tháng trước dù khác số ngày', () {
+      final r = kyTruoc(tu: DateTime(2030, 11, 1), den: DateTime(2030, 12, 1), loai: 'thang', now: DateTime(2030, 12, 5));
+      expect((r.ky.tu, r.ky.den), (DateTime(2030, 10, 1), DateTime(2030, 11, 1)));
+      final m3 = kyTruoc(tu: DateTime(2030, 3, 1), den: DateTime(2030, 4, 1), loai: 'thang', now: DateTime(2030, 5, 2));
+      expect((m3.ky.tu, m3.ky.den), (DateTime(2030, 2, 1), DateTime(2030, 3, 1)));
+      final dangChay = kyTruoc(tu: DateTime(2030, 3, 1), den: DateTime(2030, 4, 1), loai: 'thang', now: DateTime(2030, 3, 15, 10));
+      expect(dangChay.ky.den, DateTime(2030, 2, 15, 10));
+    });
+
     test('năm nay: so cùng kỳ năm trước', () {
       final r = kyTruoc(tu: DateTime(2030, 1, 1), den: DateTime(2030, 12, 6), loai: 'nam', now: DateTime(2030, 12, 5, 10));
       expect((r.ky.tu, r.ky.den), (DateTime(2029, 1, 1), DateTime(2029, 12, 5, 10)));

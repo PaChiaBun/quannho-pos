@@ -25,13 +25,21 @@ const _kThu = ['', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ S�
     case 'tuan':
       final t = DateTime(tu.year, tu.month, tu.day - 7);
       return (ky: (tu: t, den: t.add(daQua)), nhan: 'so với tuần trước${dangChay ? ' (cùng ngày giờ)' : ''}');
+    // Tháng, năm lùi theo lịch, không cộng số ngày: tháng 11 (30 ngày) đã hết phải so trọn tháng 10 (31 ngày)
+    // (Demo 05/12 bản đầu bỏ sót 31/10: ghi giảm 64% thay vì 65%).
     case 'thang':
-      final t = DateTime(tu.year, tu.month - 1, 1);
-      final d = t.add(daQua);
-      return (ky: (tu: t, den: d.isAfter(tu) ? tu : d), nhan: 'so với tháng trước${dangChay ? ' (cùng số ngày)' : ''}');
+      final e = dangChay ? now : den;
+      final d = DateTime(e.year, e.month - 1, e.day, e.hour, e.minute, e.second);
+      return (
+        ky: (tu: DateTime(tu.year, tu.month - 1, 1), den: d.isAfter(tu) ? tu : d),
+        nhan: 'so với tháng trước${dangChay ? ' (cùng số ngày)' : ''}',
+      );
     case 'nam':
-      final t = DateTime(tu.year - 1, tu.month, tu.day);
-      return (ky: (tu: t, den: t.add(daQua)), nhan: 'so với cùng kỳ năm ${tu.year - 1}');
+      final e = dangChay ? now : den;
+      return (
+        ky: (tu: DateTime(tu.year - 1, tu.month, tu.day), den: DateTime(e.year - 1, e.month, e.day, e.hour, e.minute, e.second)),
+        nhan: 'so với cùng kỳ năm ${tu.year - 1}',
+      );
     default:
       final soNgay = (daQua.inHours / 24).ceil();
       return (ky: (tu: tu.subtract(daQua), den: tu), nhan: 'so với $soNgay ngày liền trước');
