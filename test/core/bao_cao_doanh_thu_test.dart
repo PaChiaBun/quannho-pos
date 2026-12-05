@@ -85,6 +85,9 @@ void main() {
       'Tại bàn chiếm 76% tiền đơn.',
     ]);
     expect(nhanXetDoanhThu(tenKy: 'hôm nay', doanhThu: 0, soDon: 0), ['Chưa có đơn nào hôm nay.']);
+    // Tiền mặt tính trên doanh thu như khối thanh toán (phần còn lại là ví, nguồn khác).
+    expect(nhanXetDoanhThu(tenKy: 'năm 2026', doanhThu: 272269000, soDon: 3149, tienMat: 164010000, chuyenKhoan: 96258000, the: 8052000),
+        contains('Tiền mặt chiếm 60%.'));
   });
 
   test('CSV: có BOM, ô có dấu phẩy được bọc ngoặc kép, tiền số nguyên', () {

@@ -127,10 +127,14 @@ List<String> nhanXetDoanhThu({
     final sl = monChay.sl == monChay.sl.roundToDouble() ? monChay.sl.toStringAsFixed(0) : monChay.sl.toString();
     out.add('Món bán chạy nhất: ${monChay.ten} ($sl phần).');
   }
+  // Chia cho doanh thu như khối "Theo phương thức thanh toán" để hai chỗ ghi cùng một số (Demo 05/12: 61% vs 60,2%).
   final tongTt = tienMat + chuyenKhoan + the;
+  final mau = doanhThu > tongTt ? doanhThu : tongTt;
   if (tongTt > 0) {
-    final pm = (tienMat / tongTt * 100).round();
-    out.add(pm >= 50 ? 'Tiền mặt chiếm $pm%.' : 'Chuyển khoản, thẻ chiếm ${100 - pm}%.');
+    final pm = (tienMat / mau * 100).round();
+    out.add(tienMat >= chuyenKhoan + the
+        ? 'Tiền mặt chiếm $pm%.'
+        : 'Chuyển khoản, thẻ chiếm ${((chuyenKhoan + the) / mau * 100).round()}%.');
   }
   if (nguon.nguon.length > 1 && nguon.tong > 0) {
     final n = nguon.nguon.first;

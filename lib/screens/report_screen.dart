@@ -1040,7 +1040,7 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
       if (_loading) const _LoadingCard() else _buildChart(),
       const SizedBox(height: 24),
       _SectionHeader(icon: Icons.summarize_rounded, color: _kNavy, title: 'Tóm tắt kỳ này'),
-      if (_statsTruoc != null && _nhanSo != null) ...[
+      if ((_statsTruoc?.todayRevenue ?? 0) > 0 && _nhanSo != null) ...[ // kỳ trước không có đơn thì không có gì để so
         const SizedBox(height: 4),
         Text('Tăng / giảm là $_nhanSo', style: const TextStyle(fontSize: 12, color: _kMuted)),
       ],
