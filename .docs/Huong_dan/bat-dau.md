@@ -212,7 +212,7 @@ Nhân viên không thấy ô: vai trò của họ chưa có module đó, nhờ C
 ### 23. Đổi quán, chuyển sang quán khác khi có nhiều quán, vào được 2 quán, 3 quán, nhân viên làm ở cửa hàng khác
 Cài đặt → thẻ quán → "Đổi quán" → chọn quán → nhập mật khẩu đăng nhập.
 - Một tài khoản vào được nhiều quán, muốn làm việc ở quán nào thì chọn quán đó ở "Đổi quán".
-- Nhân viên làm thêm ở quán khác, chuyển sang cửa hàng khác: đưa mã quán của quán đó (Cài đặt → "Mã kết nối nhân viên") để họ kết nối vào. Một nhân viên làm được ở nhiều quán; vai trò, chấm công, lương tính riêng từng quán.
+- Nhân viên làm thêm ở quán khác, chuyển sang cửa hàng khác: chủ quán kia gửi mã quán (Cài đặt → "Mã kết nối nhân viên"). Nhân viên vào Cài đặt → "Đổi quán" → **"Kết nối thêm quán (nhập mã quán)"** → nhập mã quán → nhập **mật khẩu đăng nhập của mình**. Dùng luôn tài khoản đang có, **không tạo tài khoản mới**. Xong chủ quán kia bấm "Cấp quyền" gán vai trò. Nút này đã có trên web **quannho.lpm.vn/pos**; app trên điện thoại, máy POS, máy tính có ở bản cập nhật sau — trong lúc chờ, mở web kết nối một lần, sau đó đổi quán trên app như thường. Một nhân viên làm được ở nhiều quán; vai trò, chấm công, lương tính riêng từng quán.
 
 ## Lỗi thường gặp
 | Thấy gì trên màn hình | Vì sao | Làm gì |

@@ -1,6 +1,6 @@
 {
- "version": 202612030239,
- "hash": "0f38dc4de9dc4120b4898c5ad8926aa380ddfda4c07db8b6628ce6e4485264a1",
+ "version": 202612050315,
+ "hash": "dcb72938f5815fac2f26839edda282cda83eb8301a913969f126622e32774ed8",
  "chunks": [
   {
    "id": "ban-hang#ban-hang-la-gi",
@@ -352,7 +352,7 @@
    "module_name": "Báo Cáo Nhiều Cửa Hàng / Chuỗi",
    "section": "Các việc thường làm",
    "title": "1. Thiết lập thêm cửa hàng (từ 1 quán lên nhiều quán)",
-   "text": "Mở thêm chi nhánh / quán mới. Chỉ tạo được trên web; trên app (iPhone, iPad, Android, máy POS, máy tính) mục \"Đổi quán\" chỉ có dòng chữ chỉ đường lên web, không có nút tạo.\n1. Mở trình duyệt (Chrome, Safari…) vào quannho.lpm.vn/pos, đăng nhập bằng số điện thoại + mật khẩu của Chủ quán (đúng tài khoản đang dùng trên app).\n2. Cài đặt → thẻ quán → \"Đổi quán\" → \"Tạo cửa hàng mới\".\n3. Ở \"Tạo quán của bạn\": nhập \"Tên quán\" → \"Tạo quán ngay\".\n4. Nếu hiện hộp \"Xác thực tạo <tên quán>\": nhập mật khẩu đăng nhập → \"Xác nhận\". Web tự chuyển sang quán mới.\n5. Quán mới có sẵn 4 chức năng Bán hàng, Báo cáo, Thu Chi, Kho hàng, các nhóm thu chi và 3 vai trò Thu ngân / Nhân viên / Bếp. Muốn thêm chức năng khác: Trang chủ → \"Sửa\" → ô \"Thêm\".\n6. Quán mới trống thực đơn, kho, bàn, nhân viên: nhập lại riêng cho quán này (không tự chép từ quán cũ).\n7. Trên app: Cài đặt → \"Đổi quán\" → chọn quán mới → nhập mật khẩu là làm việc được, không cần cài lại app.\n8. Nhân viên: đưa mã quán mới (ở Cài đặt, dạng QN-xxxx) để họ vào bằng \"Kết nối quán\". Một nhân viên làm được ở nhiều quán; vai trò, chấm công, lương tính riêng từng quán.\n9. Quán mới không tự vào chuỗi: làm tiếp việc 2 bên dưới."
+   "text": "Mở thêm chi nhánh / quán mới. Chỉ tạo được trên web; trên app (iPhone, iPad, Android, máy POS, máy tính) mục \"Đổi quán\" chỉ có dòng chữ chỉ đường lên web, không có nút tạo.\n1. Mở trình duyệt (Chrome, Safari…) vào quannho.lpm.vn/pos, đăng nhập bằng số điện thoại + mật khẩu của Chủ quán (đúng tài khoản đang dùng trên app).\n2. Cài đặt → thẻ quán → \"Đổi quán\" → \"Tạo cửa hàng mới\".\n3. Ở \"Tạo quán của bạn\": nhập \"Tên quán\" → \"Tạo quán ngay\".\n4. Nếu hiện hộp \"Xác thực tạo <tên quán>\": nhập mật khẩu đăng nhập → \"Xác nhận\". Web tự chuyển sang quán mới.\n5. Quán mới có sẵn 4 chức năng Bán hàng, Báo cáo, Thu Chi, Kho hàng, các nhóm thu chi và 3 vai trò Thu ngân / Nhân viên / Bếp. Muốn thêm chức năng khác: Trang chủ → \"Sửa\" → ô \"Thêm\".\n6. Quán mới trống thực đơn, kho, bàn, nhân viên: nhập lại riêng cho quán này (không tự chép từ quán cũ).\n7. Trên app: Cài đặt → \"Đổi quán\" → chọn quán mới → nhập mật khẩu là làm việc được, không cần cài lại app.\n8. Nhân viên: gửi mã quán mới (ở Cài đặt, dạng QN-xxxx); người đã làm ở quán cũ vào bằng \"Đổi quán\" → \"Kết nối thêm quán\", không tạo tài khoản mới (bài Bắt đầu dùng app, việc 23).\n9. Quán mới không tự vào chuỗi: làm tiếp việc 2 bên dưới."
   },
   {
    "id": "bao-cao-chuoi#cac-viec-thuong-lam-2-tao-chuoi-va-them-cua-hang",
@@ -856,7 +856,7 @@
    "module_name": "Bắt đầu dùng app",
    "section": "Các việc thường làm",
    "title": "23. Đổi quán, chuyển sang quán khác khi có nhiều quán, vào được 2 quán, 3 quán, nhân viên làm ở cửa hàng khác",
-   "text": "Cài đặt → thẻ quán → \"Đổi quán\" → chọn quán → nhập mật khẩu đăng nhập.\n• Một tài khoản vào được nhiều quán, muốn làm việc ở quán nào thì chọn quán đó ở \"Đổi quán\".\n• Nhân viên làm thêm ở quán khác, chuyển sang cửa hàng khác: đưa mã quán của quán đó (Cài đặt → \"Mã kết nối nhân viên\") để họ kết nối vào. Một nhân viên làm được ở nhiều quán; vai trò, chấm công, lương tính riêng từng quán."
+   "text": "Cài đặt → thẻ quán → \"Đổi quán\" → chọn quán → nhập mật khẩu đăng nhập.\n• Một tài khoản vào được nhiều quán, muốn làm việc ở quán nào thì chọn quán đó ở \"Đổi quán\".\n• Nhân viên làm thêm ở quán khác, chuyển sang cửa hàng khác: chủ quán kia gửi mã quán (Cài đặt → \"Mã kết nối nhân viên\"). Nhân viên vào Cài đặt → \"Đổi quán\" → \"Kết nối thêm quán (nhập mã quán)\" → nhập mã quán → nhập mật khẩu đăng nhập của mình. Dùng luôn tài khoản đang có, không tạo tài khoản mới. Xong chủ quán kia bấm \"Cấp quyền\" gán vai trò. Nút này đã có trên web quannho.lpm.vn/pos; app trên điện thoại, máy POS, máy tính có ở bản cập nhật sau — trong lúc chờ, mở web kết nối một lần, sau đó đổi quán trên app như thường. Một nhân viên làm được ở nhiều quán; vai trò, chấm công, lương tính riêng từng quán."
   },
   {
    "id": "bat-dau#loi-khong-thay-nut-sua-o-phan-chuc-nang",
@@ -2496,7 +2496,7 @@
    "module_name": "Nhân viên & Phân quyền",
    "section": "",
    "title": "Cách nhân viên vào quán (không có nút \"Thêm nhân viên\")",
-   "text": "Có nhân viên mới, thêm người làm (phục vụ, thu ngân, bếp…), muốn cho vào app của quán: gửi mã quán cho họ, họ vào xong thì bấm \"Cấp quyền\" gán vai trò.\n1. Chủ quán mở Cài đặt → \"Mã kết nối nhân viên\" (\"Chia sẻ mã này để thêm thành viên vào quán\") → sao chép mã quán (dạng QN-…) gửi nhân viên.\n2. Nhân viên cài app, đăng ký / đăng nhập bằng số điện thoại + mật khẩu (trên iPhone chỉ đăng nhập; tạo tài khoản ở Android/Web/Windows).\n3. Nhập mã quán ở đâu: sau khi đăng nhập, chọn \"Nhập mã quán\" → điền \"Mã quán\" → \"Kết nối vào quán\".\n4. Chủ quán mở ô Nhân viên ở Trang chủ (quán mới chưa bật: \"Sửa\" → \"Thêm\" → Nhân viên). Nhân viên mới hiện trong danh sách với nhãn \"⚡ MỚI\" / nhóm \"Chưa phân vai trò\". Chủ quán / Quản lý bấm \"Cấp quyền\" để gán vai trò."
+   "text": "Có nhân viên mới, thêm người làm (phục vụ, thu ngân, bếp…), muốn cho vào app của quán: gửi mã quán cho họ, họ vào xong thì bấm \"Cấp quyền\" gán vai trò.\n1. Chủ quán mở Cài đặt → \"Mã kết nối nhân viên\" (\"Chia sẻ mã này để thêm thành viên vào quán\") → sao chép mã quán (dạng QN-…) gửi nhân viên.\n2. Nhân viên cài app, đăng ký / đăng nhập bằng số điện thoại + mật khẩu (trên iPhone chỉ đăng nhập; tạo tài khoản ở Android/Web/Windows).\n3. Nhập mã quán ở đâu: sau khi đăng nhập, chọn \"Nhập mã quán\" → điền \"Mã quán\" → \"Kết nối vào quán\".\n4. Chủ quán mở ô Nhân viên ở Trang chủ (quán mới chưa bật: \"Sửa\" → \"Thêm\" → Nhân viên). Nhân viên mới hiện trong danh sách với nhãn \"⚡ MỚI\" / nhóm \"Chưa phân vai trò\". Chủ quán / Quản lý bấm \"Cấp quyền\" để gán vai trò.\n5. Nhân viên đã làm ở quán khác: không tạo tài khoản mới; Cài đặt → \"Đổi quán\" → \"Kết nối thêm quán (nhập mã quán)\", nhập mã và mật khẩu của mình, rồi làm bước 4 (app trên máy chưa có nút thì dùng web quannho.lpm.vn/pos)."
   },
   {
    "id": "nhan-vien#man-hinh-gom-nhung-gi",

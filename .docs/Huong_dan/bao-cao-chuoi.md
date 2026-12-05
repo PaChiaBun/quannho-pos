@@ -36,7 +36,7 @@ Mở thêm chi nhánh / quán mới. **Chỉ tạo được trên web**; trên a
 5. Quán mới có sẵn 4 chức năng **Bán hàng, Báo cáo, Thu Chi, Kho hàng**, các nhóm thu chi và 3 vai trò Thu ngân / Nhân viên / Bếp. Muốn thêm chức năng khác: Trang chủ → **"Sửa"** → ô **"Thêm"**.
 6. Quán mới **trống thực đơn, kho, bàn, nhân viên**: nhập lại riêng cho quán này (không tự chép từ quán cũ).
 7. Trên app: **Cài đặt** → **"Đổi quán"** → chọn quán mới → nhập mật khẩu là làm việc được, không cần cài lại app.
-8. Nhân viên: đưa **mã quán mới** (ở Cài đặt, dạng QN-xxxx) để họ vào bằng **"Kết nối quán"**. Một nhân viên làm được ở nhiều quán; vai trò, chấm công, lương tính riêng từng quán.
+8. Nhân viên: gửi **mã quán mới** (ở Cài đặt, dạng QN-xxxx); người đã làm ở quán cũ vào bằng "Đổi quán" → **"Kết nối thêm quán"**, không tạo tài khoản mới (bài Bắt đầu dùng app, việc 23).
 9. Quán mới **không tự vào chuỗi**: làm tiếp việc 2 bên dưới.
 
 ### 2. Tạo chuỗi và thêm cửa hàng
@@ -85,7 +85,7 @@ Có 2 quán trở lên, muốn gom lại xem tổng doanh thu chung: tạo chu�
 
 ## Ghi chú cho Chủ Quán (không đưa cho khách)
 1. Web có module chuỗi từ 17/10; APK Android và Windows từ bản 1.0.5 build 14; iOS 1.0.5 đang chờ Apple duyệt (nhật ký 17/10) — kiểm tra lại trạng thái phát hành trước khi hướng dẫn khách.
-2. Chưa làm: dùng chung ví/điểm/khách trong chuỗi. Nhân viên nhiều cửa hàng: vào được bằng mã quán, vai trò/chấm công/lương riêng từng quán; tên ở báo cáo quán thứ hai lấy theo tài khoản (sửa 19/11, commit 92aa20f).
+2. Chưa làm: dùng chung ví/điểm/khách trong chuỗi. Nhân viên nhiều cửa hàng: trước 05/12 người đã có quán KHÔNG vào được quán thứ hai (LILY phải lập mỗi quán một tài khoản); 05/12 nút "Kết nối thêm quán" ở Đổi quán (commit 0263322) lên web, app cài máy chờ bản sau 39. Vai trò/chấm công/lương riêng từng quán; tên ở báo cáo quán thứ hai lấy theo tài khoản (sửa 19/11, commit 92aa20f); module gán riêng từng người không áp dụng ở quán thứ hai (chỉ theo vai trò).
 6. Tạo cửa hàng chỉ trên web (Chủ Quán chốt 19/11); app hiện dòng chữ chỉ đường, cả iOS (không nút, không link). Quán thứ hai trở đi tạo trước bản 19/11 có thể thiếu cấu hình module; ba quán đã gieo bù trên máy chủ 19/11.
 3. Số liệu chuỗi dựa trên đơn `completed` — cùng nguồn với tab Doanh thu của Báo cáo, không bị ảnh hưởng bởi lỗi Thu Chi.
 4. Chi tiết quy tắc nhận xét và ngưỡng: `.docs/Ai_Boom/cac-module/chuoi-cua-hang.md`.

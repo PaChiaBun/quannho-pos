@@ -28,6 +28,7 @@ Có nhân viên mới, thêm người làm (phục vụ, thu ngân, bếp…), m
 2. Nhân viên cài app, **đăng ký / đăng nhập** bằng số điện thoại + mật khẩu (trên iPhone chỉ đăng nhập; tạo tài khoản ở Android/Web/Windows).
 3. Nhập mã quán ở đâu: sau khi đăng nhập, chọn **"Nhập mã quán"** → điền **"Mã quán"** → **"Kết nối vào quán"**.
 4. Chủ quán mở ô **Nhân viên** ở Trang chủ (quán mới chưa bật: "Sửa" → "Thêm" → Nhân viên). Nhân viên mới hiện trong danh sách với nhãn **"⚡ MỚI"** / nhóm **"Chưa phân vai trò"**. Chủ quán / Quản lý bấm **"Cấp quyền"** để gán vai trò.
+5. Nhân viên đã làm ở quán khác: không tạo tài khoản mới; Cài đặt → "Đổi quán" → **"Kết nối thêm quán (nhập mã quán)"**, nhập mã và mật khẩu của mình, rồi làm bước 4 (app trên máy chưa có nút thì dùng web quannho.lpm.vn/pos).
 
 ## Màn hình gồm những gì
 - **"Nhân Viên"** — "N thành viên • M đang làm ca"; nút **"Quản lý vai trò"**.
