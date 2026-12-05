@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -3332,7 +3331,7 @@ class _ReportRightPanel extends ConsumerWidget {
                   color: f.profit >= 0 ? _kGreen : _kRed),
                 if (f.profitMargin != 0) ...[
                   const Divider(height: 1),
-                  _RPRow(label: 'Biên LN', value: '${fmtPct(f.profitMargin, signed: f.profitMargin < 0)}', color: _kNavy),
+                  _RPRow(label: 'Biên LN', value: fmtPct(f.profitMargin, signed: f.profitMargin < 0), color: _kNavy),
                 ],
               ],
             ]),
