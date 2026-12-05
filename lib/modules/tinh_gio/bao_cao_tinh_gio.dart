@@ -101,12 +101,17 @@ TongHopTinhGio tongHopTinhGio(Iterable<LuotChoi> ds, {required int soNgay, requi
 }
 
 /// Ghép phiên + dòng đọc từ máy chủ thành lượt chơi.
+/// Dòng đã huỷ (kitchen_status 'huy': bỏ tiền giờ, huỷ món) không tính tiền, như Doanh thu; giờ chơi của dòng tiền giờ
+/// đã huỷ vẫn tính vào giờ chơi / giờ đông khách vì khách thật sự đã chơi (05/12).
 List<LuotChoi> ghepLuotChoi(List<Map<String, dynamic>> phien, List<Map<String, dynamic>> dong) {
   final theoPhien = <String, List<Map<String, dynamic>>>{};
   for (final d in dong) {
     (theoPhien[d['session_id'] as String] ??= []).add(d);
   }
   DateTime gio(Object? v) => DateTime.parse(v as String).toLocal();
+  double tien(Iterable<Map<String, dynamic>> ds) => ds
+      .where((d) => d['kitchen_status'] != 'huy')
+      .fold(0.0, (s, d) => s + ((d['subtotal'] as num?)?.toDouble() ?? 0));
   return [
     for (final p in phien)
       () {
@@ -116,10 +121,8 @@ List<LuotChoi> ghepLuotChoi(List<Map<String, dynamic>> phien, List<Map<String, d
           tableId: '${p['table_id']}',
           thanhToanLuc: gio(p['closed_at']),
           doan: [for (final d in gioDs) DoanGio(gio(d['gio_tu']), gio(d['gio_den']))],
-          tienGio: gioDs.fold(0.0, (s, d) => s + ((d['subtotal'] as num?)?.toDouble() ?? 0)),
-          tienMon: ds
-              .where((d) => d['gio_tu'] == null)
-              .fold(0.0, (s, d) => s + ((d['subtotal'] as num?)?.toDouble() ?? 0)),
+          tienGio: tien(gioDs),
+          tienMon: tien(ds.where((d) => d['gio_tu'] == null)),
         );
       }(),
   ];
@@ -135,24 +138,41 @@ Future<List<LuotChoi>> docLuotChoi(KhoangBaoCao k) async {
   if (storeId == null) return const [];
   final sb = Supabase.instance.client;
   final hetNgay = DateTime(k.den.year, k.den.month, k.den.day + 1);
-  final phien = await fetchAllPages((a, b) => sb
-      .from('ban_sessions')
-      .select('id, table_id, closed_at')
+  // Lượt tính giờ = phiên có dòng tiền giờ (gio_tu), không dựa vào ban_sessions.gio_bat_dau: chuyển sang bàn thường thì
+  // máy chủ xoá cột đó để dừng đồng hồ, lượt từng mất khỏi báo cáo dù hoá đơn có tiền giờ (05/12).
+  // shortcut: chỉ tìm dòng tiền giờ bắt đầu từ 7 ngày trước kỳ; lượt chơi dài hơn 7 ngày bị bỏ sót.
+  final dongGio = await fetchAllPages((a, b) => sb
+      .from('ban_session_items')
+      .select('session_id')
       .eq('store_id', storeId)
-      .eq('status', 'closed')
-      .not('gio_bat_dau', 'is', null)
-      .gte('closed_at', k.tu.toUtc().toIso8601String())
-      .lt('closed_at', hetNgay.toUtc().toIso8601String())
+      .not('gio_tu', 'is', null)
+      .gte('gio_tu', k.tu.subtract(const Duration(days: 7)).toUtc().toIso8601String())
+      .lt('gio_tu', hetNgay.toUtc().toIso8601String())
       .order('id')
       .range(a, b));
-  final ids = [for (final p in phien) p['id'] as String];
+  final ungVien = {for (final d in dongGio) d['session_id'] as String}.toList()..sort();
+  final phien = <Map<String, dynamic>>[];
   final dong = <Map<String, dynamic>>[];
   // shortcut: chia 200 phiên một lần cho URL ngắn; quán rất đông (hàng nghìn lượt / tháng) thì chuyển sang hàm máy chủ.
+  for (var i = 0; i < ungVien.length; i += 200) {
+    final phan = ungVien.sublist(i, i + 200 > ungVien.length ? ungVien.length : i + 200);
+    phien.addAll(await fetchAllPages((a, b) => sb
+        .from('ban_sessions')
+        .select('id, table_id, closed_at')
+        .eq('store_id', storeId)
+        .eq('status', 'closed')
+        .inFilter('id', phan)
+        .gte('closed_at', k.tu.toUtc().toIso8601String())
+        .lt('closed_at', hetNgay.toUtc().toIso8601String())
+        .order('id')
+        .range(a, b)));
+  }
+  final ids = [for (final p in phien) p['id'] as String];
   for (var i = 0; i < ids.length; i += 200) {
     final phan = ids.sublist(i, i + 200 > ids.length ? ids.length : i + 200);
     dong.addAll(await fetchAllPages((a, b) => sb
         .from('ban_session_items')
-        .select('session_id, subtotal, gio_tu, gio_den')
+        .select('session_id, subtotal, gio_tu, gio_den, kitchen_status')
         .eq('store_id', storeId)
         .inFilter('session_id', phan)
         .order('id')

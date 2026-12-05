@@ -82,4 +82,15 @@ void main() {
     k = khoangTuKy(ms(DateTime(2026, 10, 1)), ms(DateTime(2026, 11, 1)), homNay: nay);
     expect([k.tu, k.den, soNgayCua(k)], [DateTime(2026, 10, 1), DateTime(2026, 10, 31), 31]);
   });
+
+  test('05/12: dòng đã huỷ không tính tiền (bỏ tiền giờ, huỷ món), giờ chơi vẫn tính', () {
+    final l = ghepLuotChoi([
+      {'id': 's1', 'table_id': 't1', 'closed_at': '2030-12-03T13:00:00Z'},
+    ], [
+      {'session_id': 's1', 'subtotal': 120000, 'gio_tu': '2030-12-03T11:00:00Z', 'gio_den': '2030-12-03T13:00:00Z', 'kitchen_status': 'huy'},
+      {'session_id': 's1', 'subtotal': 25000, 'gio_tu': null, 'gio_den': null, 'kitchen_status': 'xong'},
+      {'session_id': 's1', 'subtotal': 15000, 'gio_tu': null, 'gio_den': null, 'kitchen_status': 'huy'},
+    ]).single;
+    expect((l.tienGio, l.tienMon, l.phut), (0.0, 25000.0, 120.0));
+  });
 }
