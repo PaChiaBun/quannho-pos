@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,11 +14,13 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/providers/app_providers.dart';
 import '../core/services/staff_service.dart' show accountNamesFor;
 import '../core/providers/dashboard_providers.dart';
 import '../core/repositories/dashboard_repository.dart';
+import '../core/utils/bao_cao_doanh_thu.dart';
 import '../core/services/store_auth_service.dart';
 import '../modules/finance/providers/finance_providers.dart';
 import '../modules/finance/repository/finance_repository.dart';
@@ -314,9 +318,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
         // ── 3 stat pills ────────────────────────────────────────────────────
         Padding(padding: EdgeInsets.fromLTRB(16, isMobile ? 8 : 10, 16, isMobile ? 8 : 12), child: Row(
           children: [
-            _SmallStat(label: 'Chi phí',   value: _fmtShort(f.expense),      color: const Color(0xFFFF6B6B), isMobile: isMobile),
+            // 05/12: hôm nay chưa ghi khoản chi thì "Lợi nhuận" từng bằng cả doanh thu (biên 100%) → ghi rõ chưa ghi chi
+            _SmallStat(label: 'Chi phí',   value: f.expense > 0 ? _fmtShort(f.expense) : 'Chưa ghi', color: const Color(0xFFFF6B6B), isMobile: isMobile),
             _vDivider(isMobile: isMobile),
-            _SmallStat(label: 'Lợi nhuận', value: _fmtShort(f.profit),       color: const Color(0xFF69F0AE), isMobile: isMobile),
+            _SmallStat(label: 'Lợi nhuận', value: f.expense > 0 ? _fmtShort(f.profit) : '—', color: const Color(0xFF69F0AE), isMobile: isMobile),
             _vDivider(isMobile: isMobile),
             _SmallStat(label: 'TB/đơn',    value: _fmtShort(s.avgOrderValue), color: const Color(0xFFFFD54F), isMobile: isMobile),
           ],
@@ -438,28 +443,36 @@ Widget _vDivider({bool isMobile = false}) => Container(
 
 // ─── Period Chips (pill style) ────────────────────────────────────────────────
 class _PeriodPills extends StatelessWidget {
-  final ReportPeriod current; final ValueChanged<ReportPeriod> onChanged;
-  const _PeriodPills({required this.current, required this.onChanged});
+  final ReportPeriod? current; final ValueChanged<ReportPeriod> onChanged;
+  /// Tab Doanh thu (05/12): ô thứ tư "Kỳ khác" (30 ngày qua, năm nay, từ–đến); [extraOn] = đang xem kỳ khác.
+  final String? extraLabel; final bool extraOn; final VoidCallback? onExtra;
+  const _PeriodPills({required this.current, required this.onChanged, this.extraLabel, this.extraOn = false, this.onExtra});
+
+  Widget _o(String label, bool chon, VoidCallback onTap) => Expanded(
+    child: GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(
+          color: chon ? _kNavy : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+          boxShadow: chon ? [BoxShadow(color: _kNavy.withValues(alpha: 0.25), blurRadius: 6, offset: const Offset(0, 2))] : null),
+        child: Text(label, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
+            color: chon ? Colors.white : _kMuted))),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(3),
     decoration: BoxDecoration(
       color: _kNavy.withValues(alpha: 0.06),
       borderRadius: BorderRadius.circular(12)),
-    child: Row(children: ReportPeriod.values.map((p) => Expanded(
-      child: GestureDetector(
-        onTap: () => onChanged(p),
-        child: AnimatedContainer(duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: current == p ? _kNavy : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-            boxShadow: current == p ? [BoxShadow(color: _kNavy.withValues(alpha: 0.25), blurRadius: 6, offset: const Offset(0, 2))] : null),
-          child: Text(p.label, textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700,
-              color: current == p ? Colors.white : _kMuted))),
-      ),
-    )).toList()),
+    child: Row(children: [
+      for (final p in ReportPeriod.values) _o(p.label, !extraOn && current == p, () => onChanged(p)),
+      if (extraLabel != null) _o(extraLabel!, extraOn, onExtra ?? () {}),
+    ]),
   );
 }
 
@@ -485,6 +498,35 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
   StreamSubscription<List<HourlyRevenue>>? _hourSub;
   int _loadRequestId = 0;
 
+  /// Kỳ khác của riêng tab Doanh thu (05/12): 30 ngày qua, năm nay, từ–đến. null = dùng [_period].
+  DateTimeRange? _kyKhac;
+  String _tenKyKhac = '';
+  DashboardStats? _statsTruoc;
+  String? _nhanSo;
+  List<TopProduct> _top = const [];
+  NguonVaGiam _nguon = NguonVaGiam.empty;
+  ({double tien, int luot}) _huy = (tien: 0.0, luot: 0);
+
+  (int, int) _khoang() {
+    final k = _kyKhac;
+    if (k == null) {
+      return _period.rangeFor(weekStart: _weekStart, navYear: _navYear, navMonth: _navMonth, selectedDay: _selectedDay);
+    }
+    return (DateTime(k.start.year, k.start.month, k.start.day).millisecondsSinceEpoch,
+        DateTime(k.end.year, k.end.month, k.end.day + 1).millisecondsSinceEpoch);
+  }
+
+  bool get _theoGio => _kyKhac == null && _period == ReportPeriod.today;
+  String get _loaiKy => _kyKhac != null
+      ? (_tenKyKhac.startsWith('năm') ? 'nam' : 'tuy')
+      : switch (_period) { ReportPeriod.today => 'ngay', ReportPeriod.week => 'tuan', ReportPeriod.month => 'thang' };
+  String get _tenKy => _kyKhac != null
+      ? _tenKyKhac
+      : reportPeriodPhrase(_period, day: _selectedDay, weekStart: _weekStart, year: _navYear, month: _navMonth);
+  /// Kỳ dài hơn 62 ngày (năm nay, từ–đến dài): biểu đồ và bảng gộp theo tháng.
+  bool get _theoThang => _kyKhac != null && _kyKhac!.duration.inDays > 62;
+  List<DailyRevenue> get _daysHien => _theoThang ? _gopTheoThang(_days) : _days;
+
   static DateTime _mondayOf(DateTime d) {
     final m = d.subtract(Duration(days: d.weekday - 1));
     return DateTime(m.year, m.month, m.day);
@@ -505,8 +547,10 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
     if (!mounted || requestId != _loadRequestId) return;
     try {
       final repo = ref.read(dashboardRepositoryProvider);
-      final (from, to) = _period.rangeFor(weekStart: _weekStart, navYear: _navYear, navMonth: _navMonth, selectedDay: _selectedDay);
-      if (_period == ReportPeriod.today) {
+      final (from, to) = _khoang();
+      setState(() { _statsTruoc = null; _top = const []; _nguon = NguonVaGiam.empty; _huy = (tien: 0.0, luot: 0); });
+      unawaited(_taiThem(from, to, requestId));
+      if (_theoGio) {
         final stats = await repo.getStatsForRange(from, to);
         if (!mounted || requestId != _loadRequestId) return;
         setState(() { _stats = stats; _days = []; });
@@ -539,6 +583,154 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
     }
   }
 
+  /// Số phụ của tab (05/12): kỳ trước để so, top 5 món, nguồn đơn + giảm giá, tiền huỷ. Lỗi một phần thì phần đó trống.
+  Future<void> _taiThem(int from, int to, int requestId) async {
+    final repo = ref.read(dashboardRepositoryProvider);
+    final tr = kyTruoc(
+        tu: DateTime.fromMillisecondsSinceEpoch(from),
+        den: DateTime.fromMillisecondsSinceEpoch(to),
+        loai: _loaiKy,
+        now: DateTime.now());
+    Future<Object?> thu(Future<Object?> f) async {
+      try {
+        return await f;
+      } catch (e) {
+        debugPrint('[ReportScreen] _taiThem: $e');
+        return null;
+      }
+    }
+
+    final r = await Future.wait([
+      thu(repo.getStatsForRange(tr.ky.tu.millisecondsSinceEpoch, tr.ky.den.millisecondsSinceEpoch)),
+      thu(repo.getTopProductsForRangeCompat(from, to, limit: 5)),
+      thu(repo.getNguonVaGiam(from, to)),
+      thu(repo.getVoidStatsForRange(from, to)),
+    ]);
+    if (!mounted || requestId != _loadRequestId) return;
+    setState(() {
+      _statsTruoc = r[0] as DashboardStats?;
+      _nhanSo = tr.nhan;
+      _top = (r[1] as List<TopProduct>?) ?? const [];
+      _nguon = (r[2] as NguonVaGiam?) ?? NguonVaGiam.empty;
+      _huy = (r[3] as ({double tien, int luot})?) ?? (tien: 0.0, luot: 0);
+    });
+  }
+
+  static List<DailyRevenue> _gopTheoThang(List<DailyRevenue> days) {
+    final m = <DateTime, DailyRevenue>{};
+    for (final d in days) {
+      final k = DateTime(d.date.year, d.date.month);
+      final c = m[k];
+      m[k] = DailyRevenue(
+        date: k,
+        revenue: (c?.revenue ?? 0) + d.revenue,
+        orders: (c?.orders ?? 0) + d.orders,
+        cashRevenue: (c?.cashRevenue ?? 0) + d.cashRevenue,
+        transferRevenue: (c?.transferRevenue ?? 0) + d.transferRevenue,
+        discount: (c?.discount ?? 0) + d.discount,
+      );
+    }
+    return m.values.toList()..sort((a, b) => a.date.compareTo(b.date));
+  }
+
+  Future<void> _chonKyKhac(BuildContext context) async {
+    final now = DateTime.now();
+    final homNay = DateTime(now.year, now.month, now.day);
+    final chon = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: _kCard,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Padding(padding: EdgeInsets.fromLTRB(20, 18, 20, 6),
+          child: Align(alignment: Alignment.centerLeft,
+            child: Text('Chọn kỳ khác', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _kNavy)))),
+        ListTile(leading: const Icon(Icons.date_range_rounded, color: _kNavy), title: const Text('30 ngày qua'),
+          onTap: () => Navigator.pop(c, '30')),
+        ListTile(leading: const Icon(Icons.calendar_today_rounded, color: _kNavy), title: Text('Năm ${now.year}'),
+          onTap: () => Navigator.pop(c, 'nam')),
+        ListTile(leading: const Icon(Icons.edit_calendar_rounded, color: _kNavy), title: const Text('Từ ngày… đến ngày…'),
+          onTap: () => Navigator.pop(c, 'tu')),
+        if (_kyKhac != null)
+          ListTile(leading: const Icon(Icons.close_rounded, color: _kMuted), title: const Text('Bỏ kỳ khác, về Hôm nay'),
+            onTap: () => Navigator.pop(c, 'bo')),
+        const SizedBox(height: 8),
+      ])),
+    );
+    if (chon == null || !mounted) return;
+    DateTimeRange? k;
+    String ten = '';
+    switch (chon) {
+      case '30':
+        k = DateTimeRange(start: homNay.subtract(const Duration(days: 29)), end: homNay);
+        ten = '30 ngày qua';
+      case 'nam':
+        k = DateTimeRange(start: DateTime(now.year), end: homNay);
+        ten = 'năm ${now.year}';
+      case 'tu':
+        if (!context.mounted) return;
+        k = await showDateRangePicker(
+          context: context,
+          firstDate: DateTime(now.year - 2),
+          lastDate: homNay,
+          initialDateRange: _kyKhac ?? DateTimeRange(start: homNay.subtract(const Duration(days: 6)), end: homNay),
+          helpText: 'Chọn từ ngày đến ngày',
+          builder: (c, child) => Theme(data: Theme.of(c).copyWith(
+            colorScheme: const ColorScheme.light(primary: _kNavy)), child: child!),
+        );
+        if (k == null) return;
+        ten = 'từ ${DateFormat('dd/MM').format(k.start)} đến ${DateFormat('dd/MM').format(k.end)}';
+      case 'bo':
+        setState(() { _kyKhac = null; _period = ReportPeriod.today; _selectedDay = homNay; });
+        _load();
+        return;
+    }
+    if (!mounted || k == null) return;
+    setState(() { _kyKhac = k; _tenKyKhac = ten; });
+    _load();
+  }
+
+  /// Dòng theo giờ (hôm nay / một ngày) hoặc theo ngày / tháng — dùng chung cho bảng và tệp CSV.
+  List<({String nhan, int don, double tien})> _dongBang() => _theoGio
+      ? [for (final h in _hours) if (h.revenue > 0 || h.orders > 0) (nhan: '${h.hour}h–${h.hour + 1}h', don: h.orders, tien: h.revenue)]
+      : [for (final d in _daysHien) (nhan: DateFormat(_theoThang ? 'MM/yyyy' : 'dd/MM/yyyy').format(d.date), don: d.orders, tien: d.revenue)];
+
+  Future<void> _xuatCsv(BuildContext context) async {
+    try {
+      final csv = csvBaoCaoDoanhThu(
+        tenKy: _tenKy,
+        xuatLuc: DateTime.now(),
+        doanhThu: _stats.todayRevenue,
+        soDon: _stats.todayOrders,
+        tienMat: _stats.cashRevenue,
+        chuyenKhoan: _stats.transferRevenue,
+        the: _stats.cardRevenue,
+        giamGia: _nguon.giamGia,
+        tienHuy: _huy.tien,
+        luotHuy: _huy.luot,
+        soVoiKyTruoc: _statsTruoc == null ? null : doiPhanTram(_stats.todayRevenue, _statsTruoc!.todayRevenue),
+        tenCot: _theoGio ? 'Giờ' : (_theoThang ? 'Tháng' : 'Ngày'),
+        dong: _dongBang(),
+        monChay: [for (final t in _top) (ten: t.productName, sl: t.totalQty, tien: t.totalRevenue)],
+        nguon: _nguon,
+      );
+      final slug = _tenKy.replaceAll(RegExp(r'[^\w\d]+'), '_');
+      final ten = 'Bao_cao_doanh_thu_${slug}_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.csv';
+      final box = context.findRenderObject() as RenderBox?;
+      await SharePlus.instance.share(ShareParams(
+        sharePositionOrigin: box == null || !box.hasSize ? null : box.localToGlobal(Offset.zero) & box.size,
+        text: 'Báo cáo doanh thu $_tenKy',
+        files: [XFile.fromData(Uint8List.fromList(utf8.encode(csv)), mimeType: 'text/csv', name: ten)],
+        fileNameOverrides: [ten],
+      ));
+    } catch (e, st) {
+      AppLogger.error('report_screen', 'Lỗi xuất CSV báo cáo doanh thu: $e', e, st);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Xuất file thất bại. Hãy chụp lại báo chủ app.')));
+      }
+    }
+  }
+
   Future<void> _printReport(BuildContext context) async {
     final nowStr = DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
     final moneyFormatter = NumberFormat('#,###', 'vi_VN');
@@ -546,7 +738,10 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
 
     final String titleStr;
     final String periodLabel;
-    if (_period == ReportPeriod.week) {
+    if (_kyKhac != null) {
+      periodLabel = '${DateFormat('dd/MM/yyyy').format(_kyKhac!.start)} - ${DateFormat('dd/MM/yyyy').format(_kyKhac!.end)}';
+      titleStr = 'BÁO CÁO DOANH THU ${_tenKyKhac.toUpperCase()}';
+    } else if (_period == ReportPeriod.week) {
       final endDay = _weekStart.add(const Duration(days: 6));
       periodLabel = 'Tuần ${DateFormat('dd/MM').format(_weekStart)} - ${DateFormat('dd/MM').format(endDay)}';
       titleStr = 'BÁO CÁO DOANH THU $periodLabel'.toUpperCase();
@@ -622,7 +817,7 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
-                    pw.Text('Lượng khách:', style: pw.TextStyle(font: font, fontSize: 9)),
+                    pw.Text('Khách tích điểm:', style: pw.TextStyle(font: font, fontSize: 9)),
                     pw.Text('${_stats.todayCustomers}', style: pw.TextStyle(font: font, fontSize: 9)),
                   ],
                 ),
@@ -686,12 +881,12 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
                   }),
 
                 // Chi tiết các ngày (nếu là Tuần/Tháng)
-                if (_period != ReportPeriod.today && _days.isNotEmpty) ...[
+                if (!_theoGio && _days.isNotEmpty) ...[
                   pw.Divider(thickness: 1, borderStyle: pw.BorderStyle.dashed),
                   pw.Text('CHI TIẾT DOANH THU HÀNG NGÀY', style: pw.TextStyle(font: fontBold, fontSize: 10, fontWeight: pw.FontWeight.bold)),
                   pw.SizedBox(height: 4),
-                  ..._days.where((d) => d.revenue > 0).map((d) {
-                    final dStr = DateFormat('dd/MM').format(d.date);
+                  ..._daysHien.where((d) => d.revenue > 0).map((d) {
+                    final dStr = DateFormat(_theoThang ? 'MM/yyyy' : 'dd/MM').format(d.date);
                     return pw.Row(
                       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                       children: [
@@ -738,12 +933,32 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
   @override
   Widget build(BuildContext context) {
     return ListView(padding: const EdgeInsets.fromLTRB(16, 20, 16, 80), children: [
-      Row(
-        children: [
-          Expanded(
-            child: _PeriodPills(current: _period, onChanged: (p) { setState(() => _period = p); _load(); }),
+      // 05/12: màn hẹp (điện thoại, Sunmi) 4 ô kỳ + 2 nút một hàng thì chữ bị cắt → nút xuống hàng riêng
+      LayoutBuilder(builder: (context, c) {
+        final pills = _PeriodPills(
+              current: _period,
+              onChanged: (p) { setState(() { _period = p; _kyKhac = null; }); _load(); },
+              extraLabel: 'Kỳ khác',
+              extraOn: _kyKhac != null,
+              onExtra: () => _chonKyKhac(context),
+            );
+        final nut = <Widget>[
+          Tooltip(
+            message: 'Xuất file Excel (CSV)',
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _kNavy,
+                side: const BorderSide(color: _kBorder),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: _loading ? null : () => _xuatCsv(context),
+              icon: const Icon(Icons.table_view_rounded, size: 18),
+              label: Text(MediaQuery.sizeOf(context).width >= 900 ? 'Xuất Excel' : 'Excel',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+            ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 8),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
               backgroundColor: _kNavy,
@@ -758,10 +973,22 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
             icon: const Icon(Icons.print_rounded, size: 18),
             label: const Text('In báo cáo', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
           ),
-        ],
-      ),
+        ];
+        if (c.maxWidth >= 600) {
+          return Row(children: [Expanded(child: pills), const SizedBox(width: 10), ...nut]);
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          pills,
+          const SizedBox(height: 8),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: nut),
+        ]);
+      }),
       // ── Nav ngày / tuần / tháng
-      if (_period == ReportPeriod.today) ...[
+      if (_kyKhac != null) ...[
+        const SizedBox(height: 8),
+        _thanhKyKhac(),
+      ],
+      if (_kyKhac == null && _period == ReportPeriod.today) ...[
         const SizedBox(height: 8),
         _ReportNavBar.day(
           date: _selectedDay,
@@ -772,7 +999,7 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
           onPick: () => _pickDay(context),
         ),
       ],
-      if (_period == ReportPeriod.week) ...[
+      if (_kyKhac == null && _period == ReportPeriod.week) ...[
         const SizedBox(height: 8),
         _ReportNavBar.week(
           weekStart: _weekStart,
@@ -783,7 +1010,7 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
           onPick: () => _pickWeek(context),
         ),
       ],
-      if (_period == ReportPeriod.month) ...[
+      if (_kyKhac == null && _period == ReportPeriod.month) ...[
         const SizedBox(height: 8),
         _ReportNavBar.month(
           year: _navYear, month: _navMonth,
@@ -794,36 +1021,233 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
         ),
       ],
       const SizedBox(height: 16),
-      // ── Highlight tổng (Tuần/Tháng)
-      if (_period != ReportPeriod.today && _stats.todayRevenue > 0)
+      // ── Nhìn nhanh: vài câu đọc là hiểu (05/12)
+      if (!_loading) ...[_buildNhanXet(), const SizedBox(height: 16)],
+      // ── Highlight tổng (Tuần/Tháng/kỳ khác)
+      if (!_theoGio && _stats.todayRevenue > 0)
         _buildTotalBanner(),
-      if (_period != ReportPeriod.today && _stats.todayRevenue > 0)
+      if (!_theoGio && _stats.todayRevenue > 0)
         const SizedBox(height: 16),
       // ── Chart
       _SectionHeader(
         icon: Icons.bar_chart_rounded, color: _kNavy,
-        title: _period == ReportPeriod.today ? 'Doanh thu theo giờ' : 'Doanh thu theo ngày'),
+        title: _theoGio ? 'Doanh thu theo giờ' : (_theoThang ? 'Doanh thu theo tháng' : 'Doanh thu theo ngày')),
+      if (!_loading && _dinh() != null) ...[
+        const SizedBox(height: 4),
+        Text('Cao nhất: ${_dinh()!.nhan} · ${_fmtShort(_dinh()!.tien)}',
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _kOrange)),
+      ],
       const SizedBox(height: 12),
       if (_loading) const _LoadingCard() else _buildChart(),
       const SizedBox(height: 24),
       _SectionHeader(icon: Icons.summarize_rounded, color: _kNavy, title: 'Tóm tắt kỳ này'),
+      if (_statsTruoc != null && _nhanSo != null) ...[
+        const SizedBox(height: 4),
+        Text('Tăng / giảm là $_nhanSo', style: const TextStyle(fontSize: 12, color: _kMuted)),
+      ],
       const SizedBox(height: 12),
       _buildSummary(),
+      _buildThem(),
       _buildDailySalesTable(),
       // Quán bật module Các hoạt động tính giờ: thêm báo cáo tính giờ cùng kỳ (28/11 Chủ Quán: gộp vào Doanh thu)
       if (ref.watch(tinhGioModuleActiveProvider)) ...[
         const SizedBox(height: 24),
         Builder(builder: (_) {
-          final (tu, den) = _period.rangeFor(
-              weekStart: _weekStart, navYear: _navYear, navMonth: _navMonth, selectedDay: _selectedDay);
+          final (tu, den) = _khoang();
           return BaoCaoTinhGioKhoi(khoang: khoangTuKy(tu, den));
         }),
       ],
     ]);
   }
 
+  Widget _thanhKyKhac() {
+    final k = _kyKhac!;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+      decoration: BoxDecoration(color: _kCard, borderRadius: BorderRadius.circular(12), border: Border.all(color: _kBorder)),
+      child: Row(children: [
+        const Icon(Icons.date_range_rounded, size: 18, color: _kNavy),
+        const SizedBox(width: 8),
+        Expanded(child: Text(
+          '${_tenKyKhac[0].toUpperCase()}${_tenKyKhac.substring(1)} · '
+          '${DateFormat('dd/MM/yyyy').format(k.start)} – ${DateFormat('dd/MM/yyyy').format(k.end)}',
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _kNavy),
+          maxLines: 1, overflow: TextOverflow.ellipsis)),
+        TextButton(onPressed: () => _chonKyKhac(context), child: const Text('Đổi')),
+        IconButton(
+          tooltip: 'Bỏ kỳ khác',
+          icon: const Icon(Icons.close_rounded, size: 18, color: _kMuted),
+          onPressed: () { setState(() => _kyKhac = null); _load(); }),
+      ]),
+    );
+  }
+
+  /// Giờ (xem một ngày) hoặc ngày / tháng có doanh thu cao nhất của kỳ.
+  ({String nhan, double tien})? _dinh() {
+    if (_theoGio) {
+      if (_hours.isEmpty) return null;
+      final h = _hours.reduce((a, b) => b.revenue > a.revenue ? b : a);
+      return h.revenue > 0 ? (nhan: '${h.hour}h–${h.hour + 1}h', tien: h.revenue) : null;
+    }
+    final ds = _daysHien;
+    if (ds.isEmpty) return null;
+    final d = ds.reduce((a, b) => b.revenue > a.revenue ? b : a);
+    if (d.revenue <= 0) return null;
+    return (
+      nhan: _theoThang ? 'tháng ${d.date.month}/${d.date.year}' : DateFormat('EEEE dd/MM', 'vi').format(d.date).toLowerCase(),
+      tien: d.revenue,
+    );
+  }
+
+  Widget _buildNhanXet() {
+    final cau = nhanXetDoanhThu(
+      tenKy: _tenKy,
+      doanhThu: _stats.todayRevenue,
+      soDon: _stats.todayOrders,
+      doanhThuTruoc: _statsTruoc?.todayRevenue,
+      nhanSo: _nhanSo,
+      dinh: _dinh(),
+      monChay: _top.isEmpty ? null : (ten: _top.first.productName, sl: _top.first.totalQty),
+      tienMat: _stats.cashRevenue,
+      chuyenKhoan: _stats.transferRevenue,
+      the: _stats.cardRevenue,
+      nguon: _nguon,
+    );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF4E5), borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFFE0B2))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [
+          Icon(Icons.lightbulb_rounded, size: 18, color: _kOrange),
+          SizedBox(width: 6),
+          Text('Nhìn nhanh', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _kNavy)),
+        ]),
+        const SizedBox(height: 8),
+        for (final c in cau)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('•  ', style: TextStyle(fontSize: 14, color: _kOrange, fontWeight: FontWeight.w900)),
+              Expanded(child: Text(c, style: const TextStyle(fontSize: 14, height: 1.35, color: _kInk))),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  /// Món bán chạy, nguồn đơn, tiền bị trừ của kỳ (05/12: gom vào tab Doanh thu, không thêm tab).
+  Widget _buildThem() {
+    final money = NumberFormat('#,###', 'vi_VN');
+    String vnd(double v) => '${money.format(v.round())} đ';
+    BoxDecoration hop() => BoxDecoration(
+      color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: _kBorder),
+      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10, offset: const Offset(0, 4))]);
+    Widget trong(String s) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20),
+      child: Center(child: Text(s, style: const TextStyle(fontSize: 13, color: _kMuted))));
+    Widget thanh(double ti, Color mau) => ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: LinearProgressIndicator(value: ti.clamp(0.0, 1.0), minHeight: 6,
+        backgroundColor: const Color(0xFFFAF7F2), valueColor: AlwaysStoppedAnimation<Color>(mau)));
+
+    final maxMon = _top.isEmpty ? 1.0 : _top.first.totalRevenue.clamp(1.0, double.infinity);
+    final mon = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _SectionHeader(icon: Icons.local_fire_department_rounded, color: _kNavy, title: 'Món bán chạy'),
+      const SizedBox(height: 12),
+      Container(
+        width: double.infinity, padding: const EdgeInsets.all(16), decoration: hop(),
+        child: _top.isEmpty ? trong('Chưa có món bán ra') : Column(children: [
+          for (final (i, m) in _top.indexed) ...[
+            if (i > 0) const SizedBox(height: 12),
+            Row(children: [
+              Text('${i + 1}. ', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _kOrange)),
+              Expanded(child: Text(m.productName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _kInk))),
+              Text('${m.totalQty == m.totalQty.roundToDouble() ? m.totalQty.toStringAsFixed(0) : m.totalQty} phần',
+                style: const TextStyle(fontSize: 12, color: _kMuted)),
+              const SizedBox(width: 10),
+              Text(vnd(m.totalRevenue), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _kNavy)),
+            ]),
+            const SizedBox(height: 6),
+            thanh(m.totalRevenue / maxMon, _kOrange),
+          ],
+        ]),
+      ),
+    ]);
+
+    final tong = _nguon.tong;
+    final nguon = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _SectionHeader(icon: Icons.call_split_rounded, color: _kNavy, title: 'Theo nguồn đơn'),
+      const SizedBox(height: 12),
+      Container(
+        width: double.infinity, padding: const EdgeInsets.all(16), decoration: hop(),
+        child: _nguon.nguon.isEmpty ? trong('Chưa có đơn') : Column(children: [
+          for (final (i, n) in _nguon.nguon.indexed) ...[
+            if (i > 0) const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: Text(n.nguon, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _kInk))),
+              Text('${n.don} đơn', style: const TextStyle(fontSize: 12, color: _kMuted)),
+              const SizedBox(width: 10),
+              Text(vnd(n.tien), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _kNavy)),
+            ]),
+            const SizedBox(height: 6),
+            thanh(tong > 0 ? n.tien / tong : 0, const Color(0xFF00897B)),
+            const SizedBox(height: 2),
+            Align(alignment: Alignment.centerRight,
+              child: Text(tong > 0 ? fmtPct(n.tien / tong * 100) : '', style: const TextStyle(fontSize: 11, color: _kMuted))),
+          ],
+        ]),
+      ),
+    ]);
+
+    final tru = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const _SectionHeader(icon: Icons.money_off_rounded, color: _kNavy, title: 'Tiền bị trừ'),
+      const SizedBox(height: 12),
+      Container(
+        width: double.infinity, padding: const EdgeInsets.all(16), decoration: hop(),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Expanded(child: Text('Giảm giá, voucher', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _kInk))),
+            Text('${_nguon.donGiam} đơn', style: const TextStyle(fontSize: 12, color: _kMuted)),
+            const SizedBox(width: 10),
+            Text(vnd(_nguon.giamGia), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _kRed)),
+          ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            const Expanded(child: Text('Huỷ món, huỷ bàn', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _kInk))),
+            Text('${_huy.luot} lượt', style: const TextStyle(fontSize: 12, color: _kMuted)),
+            const SizedBox(width: 10),
+            Text(vnd(_huy.tien), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _kRed)),
+          ]),
+          const Divider(height: 24),
+          Row(children: [
+            const Expanded(child: Text('Tổng', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _kNavy))),
+            Text(vnd(_nguon.giamGia + _huy.tien), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: _kRed)),
+          ]),
+          const SizedBox(height: 6),
+          const Text('Doanh thu ở trên đã trừ giảm giá; món, bàn bị huỷ không tính vào doanh thu.',
+            style: TextStyle(fontSize: 11, color: _kMuted, height: 1.3)),
+        ]),
+      ),
+    ]);
+
+    final rong = MediaQuery.sizeOf(context).width >= 750;
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: rong
+          ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: mon), const SizedBox(width: 16),
+              Expanded(child: nguon), const SizedBox(width: 16),
+              Expanded(child: tru),
+            ])
+          : Column(children: [mon, const SizedBox(height: 24), nguon, const SizedBox(height: 24), tru]),
+    );
+  }
+
   Widget _buildDailySalesTable() {
-    if (_period == ReportPeriod.today || _days.isEmpty) {
+    if (_theoGio || _days.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -834,7 +1258,7 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 24),
-        const _SectionHeader(icon: Icons.table_chart_rounded, color: _kNavy, title: 'Tổng hợp bán hàng theo ngày'),
+        _SectionHeader(icon: Icons.table_chart_rounded, color: _kNavy, title: 'Tổng hợp bán hàng theo ${_theoThang ? 'tháng' : 'ngày'}'),
         const SizedBox(height: 12),
         Container(
           decoration: BoxDecoration(
@@ -859,16 +1283,16 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
                 dataRowMaxHeight: 48,
                 columnSpacing: 24,
                 horizontalMargin: 16,
-                columns: const [
-                  DataColumn(label: Text('Ngày', style: TextStyle(fontWeight: FontWeight.w800, color: _kNavy))),
+                columns: [
+                  DataColumn(label: Text(_theoThang ? 'Tháng' : 'Ngày', style: TextStyle(fontWeight: FontWeight.w800, color: _kNavy))),
                   DataColumn(label: Text('Số đơn', style: TextStyle(fontWeight: FontWeight.w800, color: _kNavy)), numeric: true),
                   DataColumn(label: Text('Doanh thu', style: TextStyle(fontWeight: FontWeight.w800, color: _kNavy)), numeric: true),
                   DataColumn(label: Text('Tiền mặt', style: TextStyle(fontWeight: FontWeight.w800, color: _kNavy)), numeric: true),
                   DataColumn(label: Text('Chuyển khoản', style: TextStyle(fontWeight: FontWeight.w800, color: _kNavy)), numeric: true),
                   DataColumn(label: Text('Khuyến mại', style: TextStyle(fontWeight: FontWeight.w800, color: _kNavy)), numeric: true),
                 ],
-                rows: _days.map((d) {
-                  final dateStr = DateFormat('dd/MM/yyyy').format(d.date);
+                rows: _daysHien.map((d) {
+                  final dateStr = DateFormat(_theoThang ? 'MM/yyyy' : 'dd/MM/yyyy').format(d.date);
                   return DataRow(
                     cells: [
                       DataCell(Text(dateStr, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
@@ -938,7 +1362,7 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
         child: const Icon(Icons.payments_rounded, color: Colors.white, size: 20)),
       const SizedBox(width: 14),
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Tổng doanh thu ${reportPeriodPhrase(_period, day: _selectedDay, weekStart: _weekStart, year: _navYear, month: _navMonth)}',
+        Text('Tổng doanh thu $_tenKy',
           style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
         Text(_fmtShort(_stats.todayRevenue),
           style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: -1)),
@@ -947,6 +1371,9 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
         Text('${_stats.todayOrders} đơn', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
         Text('TB ${_fmtShort(_stats.avgOrderValue)}/đơn', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+        if (_statsTruoc != null && doiPhanTram(_stats.todayRevenue, _statsTruoc!.todayRevenue) != null)
+          Text(doiPhanTram(_stats.todayRevenue, _statsTruoc!.todayRevenue)!,
+            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
       ]),
     ]),
   );
@@ -976,7 +1403,7 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
     // Chuẩn bị data bars kèm số đơn
     // label: hiện ở ô bấm vào cột; axis: nhãn trục X (tháng chỉ ghi số ngày — đầu biểu đồ đã ghi tháng).
     final List<({String label, String axis, double value, int orders})> bars;
-    if (_period == ReportPeriod.today) {
+    if (_theoGio) {
       final isToday = DateTime(_selectedDay.year, _selectedDay.month, _selectedDay.day)
           == DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
       final maxH = isToday ? DateTime.now().hour : 23;
@@ -985,11 +1412,15 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
           .where((h) => !(h.hour < 7 && h.revenue == 0)) // Ẩn 0h-6h sáng khi không có doanh thu
           .map((h) => (label: '${h.hour}h', axis: '${h.hour}h', value: h.revenue, orders: h.orders))
           .toList();
-    } else if (_period == ReportPeriod.week) {
+    } else if (_kyKhac == null && _period == ReportPeriod.week) {
       bars = _days.map((d) {
         final l = DateFormat('E', 'vi').format(d.date);
         return (label: l, axis: l, value: d.revenue, orders: d.orders);
       }).toList();
+    } else if (_theoThang) {
+      bars = _daysHien.map((d) => (
+        label: 'Tháng ${d.date.month}/${d.date.year}', axis: 'T${d.date.month}',
+        value: d.revenue, orders: d.orders)).toList();
     } else {
       bars = _days.map((d) => (
         label: DateFormat('dd/M').format(d.date), axis: '${d.date.day}',
@@ -1135,17 +1566,23 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
       Icon(Icons.bar_chart_rounded, size: 40, color: _kMuted.withValues(alpha: 0.35)),
       const SizedBox(height: 8),
-      Text(_period == ReportPeriod.today ? 'Chưa có giao dịch hôm nay' : 'Chưa có doanh thu kỳ này',
+      Text(_theoGio ? 'Chưa có giao dịch $_tenKy' : 'Chưa có doanh thu kỳ này',
         style: TextStyle(fontSize: 13, color: _kMuted.withValues(alpha: 0.7), fontWeight: FontWeight.w500)),
     ]),
   );
 
   Widget _buildSummary() {
+    final t = _statsTruoc;
+    // 'Khách' từng ghi 0 dù có hàng chục đơn: số này chỉ đếm khách gắn tích điểm (05/12).
     final items = [
-      (label: 'Doanh thu', icon: Icons.payments_rounded, value: _fmtShort(_stats.todayRevenue), color: _kGreen),
-      (label: 'Số đơn',    icon: Icons.receipt_long_rounded, value: '${_stats.todayOrders} đơn',          color: _kNavy),
-      (label: 'TB/đơn',    icon: Icons.trending_up_rounded, value: _fmtShort(_stats.avgOrderValue),       color: _kOrange),
-      (label: 'Khách',     icon: Icons.people_rounded,       value: '${_stats.todayCustomers}',          color: const Color(0xFF7B1FA2)),
+      (label: 'Doanh thu', icon: Icons.payments_rounded, value: _fmtShort(_stats.todayRevenue), color: _kGreen,
+        doi: t == null ? null : doiPhanTram(_stats.todayRevenue, t.todayRevenue)),
+      (label: 'Số đơn',    icon: Icons.receipt_long_rounded, value: '${_stats.todayOrders} đơn',          color: _kNavy,
+        doi: t == null ? null : doiPhanTram(_stats.todayOrders.toDouble(), t.todayOrders.toDouble())),
+      (label: 'TB/đơn',    icon: Icons.trending_up_rounded, value: _fmtShort(_stats.avgOrderValue),       color: _kOrange,
+        doi: t == null ? null : doiPhanTram(_stats.avgOrderValue, t.avgOrderValue)),
+      (label: 'Khách tích điểm', icon: Icons.people_rounded, value: '${_stats.todayCustomers}',          color: const Color(0xFF7B1FA2),
+        doi: null),
     ];
 
     final moneyFormatter = NumberFormat('#,###', 'vi_VN');
@@ -1405,11 +1842,12 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
           crossAxisCount: isWide ? 4 : 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: isWide ? 3.0 : 2.2,
+          // Có dòng tăng / giảm so kỳ trước thì thẻ cao thêm một dòng chữ (05/12)
+          childAspectRatio: isWide ? (t != null ? 2.5 : 3.0) : (t != null ? 1.85 : 2.2),
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
           children: items.map((it) => _SummaryCard(
-            label: it.label, icon: it.icon, value: it.value, color: it.color)).toList(),
+            label: it.label, icon: it.icon, value: it.value, color: it.color, doi: it.doi)).toList(),
         ),
         const SizedBox(height: 24),
         if (isWide)
@@ -2189,7 +2627,9 @@ class _SectionHeader extends StatelessWidget {
 
 class _SummaryCard extends StatelessWidget {
   final String label, value; final IconData icon; final Color color;
-  const _SummaryCard({required this.label, required this.icon, required this.value, required this.color});
+  /// "▲ 12%" / "▼ 5%" / "bằng" so với kỳ trước (05/12); null = không hiện.
+  final String? doi;
+  const _SummaryCard({required this.label, required this.icon, required this.value, required this.color, this.doi});
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -2205,7 +2645,13 @@ class _SummaryCard extends StatelessWidget {
         // Màn 360dp: "3.481.000 đ" từng rớt chữ "đ" xuống dòng → thu nhỏ cho vừa một dòng.
         FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
           child: Text(value, maxLines: 1, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: color, letterSpacing: -0.3))),
-        Text(label, style: const TextStyle(fontSize: 11, color: _kMuted, fontWeight: FontWeight.w500)),
+        // "Khách tích điểm" dài hơn ô ở màn 360dp: thu nhỏ cho vừa một dòng, không cắt chữ
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+          child: Text(label, maxLines: 1,
+            style: const TextStyle(fontSize: 11, color: _kMuted, fontWeight: FontWeight.w500))),
+        if (doi != null)
+          Text(doi!, maxLines: 1, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800,
+            color: doi!.startsWith('tăng') ? _kGreen : doi!.startsWith('giảm') ? _kRed : _kMuted)),
       ])),
     ]),
   );
@@ -2859,6 +3305,12 @@ class _ReportRightPanel extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(12, 16, 12, 80),
         children: [
+          // 05/12: cột này không đi theo kỳ đang xem bên trái → ghi rõ để khỏi đọc lẫn
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 0, 4, 10),
+            child: Text('Cột này luôn là số của hôm nay, không đổi theo kỳ đang xem bên trái.',
+              style: TextStyle(fontSize: 11, color: _kMuted, height: 1.3)),
+          ),
           // ── KPI Hôm nay ──────────────────────────────────────────────
           _RPCard(
             title: 'KPI hôm nay',
@@ -2870,13 +3322,18 @@ class _ReportRightPanel extends ConsumerWidget {
               const Divider(height: 1),
               _RPRow(label: 'TB/đơn', value: _fmtShort(s.avgOrderValue), color: const Color(0xFFF9A825)),
               const Divider(height: 1),
-              _RPRow(label: 'Chi phí', value: _fmtShort(f.expense), color: _kRed),
-              const Divider(height: 1),
-              _RPRow(label: 'Lợi nhuận', value: _fmtShort(f.profit),
-                color: f.profit >= 0 ? _kGreen : _kRed),
-              if (f.profitMargin != 0) ...[
+              // Chưa ghi khoản chi nào hôm nay: không hiện "Lợi nhuận = doanh thu, biên 100%" dễ hiểu nhầm là lời 100%
+              if (f.expense <= 0)
+                const _RPRow(label: 'Chi phí', value: 'Chưa ghi', color: _kMuted)
+              else ...[
+                _RPRow(label: 'Chi phí', value: _fmtShort(f.expense), color: _kRed),
                 const Divider(height: 1),
-                _RPRow(label: 'Biên LN', value: '${fmtPct(f.profitMargin, signed: f.profitMargin < 0)}', color: _kNavy),
+                _RPRow(label: 'Lợi nhuận', value: _fmtShort(f.profit),
+                  color: f.profit >= 0 ? _kGreen : _kRed),
+                if (f.profitMargin != 0) ...[
+                  const Divider(height: 1),
+                  _RPRow(label: 'Biên LN', value: '${fmtPct(f.profitMargin, signed: f.profitMargin < 0)}', color: _kNavy),
+                ],
               ],
             ]),
           ),
@@ -2884,7 +3341,7 @@ class _ReportRightPanel extends ConsumerWidget {
 
           // ── Huỷ Bàn / Huỷ Bill ───────────────────────────────────────
           _RPCard(
-            title: 'Huỷ Bàn / Huỷ Bill',
+            title: 'Huỷ bàn / huỷ bill hôm nay',
             icon: Icons.delete_sweep_rounded,
             child: Column(children: [
               _RPRow(label: 'Hôm nay', value: '$voidCount lượt', color: _kNavy),
@@ -2898,7 +3355,7 @@ class _ReportRightPanel extends ConsumerWidget {
 
           // ── Tháng này ────────────────────────────────────────────────
           _RPCard(
-            title: 'Tháng ${DateTime.now().month}',
+            title: 'Tháng ${DateTime.now().month} (lũy kế)',
             icon: Icons.calendar_month_rounded,
             child: Column(children: [
               _RPRow(label: 'Doanh thu lũy kế', value: _fmtShort(m), color: _kGreen),

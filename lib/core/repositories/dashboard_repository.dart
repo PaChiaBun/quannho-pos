@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/store_auth_service.dart';
 import '../services/staff_service.dart' show accountNamesFor;
 import '../utils/string_utils.dart' show toppingSales;
+import '../utils/bao_cao_doanh_thu.dart';
+import '../utils/paged_query.dart';
 
 final _uuidRe = RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
@@ -111,6 +113,41 @@ class DashboardRepository {
     } catch (e) {
       return {'amount': 0.0, 'count': 0};
     }
+  }
+
+  /// Huỷ món / huỷ bàn trong kỳ [from, to) (ms, to không tính) — tab Doanh thu, dòng "Tiền bị trừ" (05/12).
+  Future<({double tien, int luot})> getVoidStatsForRange(int from, int to) async {
+    final storeId = await _storeId();
+    if (storeId == null || to <= from) return (tien: 0.0, luot: 0);
+    final f = DateTime.fromMillisecondsSinceEpoch(from).toUtc().toIso8601String();
+    final t = DateTime.fromMillisecondsSinceEpoch(to).toUtc().toIso8601String();
+    final logs = await fetchAllPages((a, b) => _sb
+        .from('void_audit_logs')
+        .select('id, amount')
+        .eq('store_id', storeId)
+        .gte('created_at', f)
+        .lt('created_at', t)
+        .order('id')
+        .range(a, b));
+    return (tien: logs.fold(0.0, (s, l) => s + ((l['amount'] as num?)?.toDouble() ?? 0)), luot: logs.length);
+  }
+
+  /// Đơn đã thanh toán trong kỳ chia theo nguồn (tại bàn / quầy / QR mang đi) + tổng giảm giá (05/12).
+  Future<NguonVaGiam> getNguonVaGiam(int from, int to) async {
+    final storeId = await _storeId();
+    if (storeId == null || to <= from) return NguonVaGiam.empty;
+    final f = DateTime.fromMillisecondsSinceEpoch(from).toUtc().toIso8601String();
+    final t = DateTime.fromMillisecondsSinceEpoch(to).toUtc().toIso8601String();
+    final rows = await fetchAllPages((a, b) => _sb
+        .from('orders')
+        .select('id, source_type, total_amount, total, discount, discount_amount')
+        .eq('store_id', storeId)
+        .eq('status', 'completed')
+        .gte('created_at', f)
+        .lt('created_at', t)
+        .order('id')
+        .range(a, b));
+    return gomNguonVaGiam(rows);
   }
 
   // ── Top products hôm nay ──────────────────────────────────────────────────

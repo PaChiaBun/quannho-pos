@@ -2,11 +2,12 @@
 module: report
 ten: Báo cáo
 phien_ban: 1.0.5+20
-cap_nhat: 2026-10-31
+cap_nhat: 2026-12-05
 nguon:
   - lib/screens/report_screen.dart (8 tab: Doanh thu, Sản phẩm, Tài chính, Kho, Huỷ/Duyệt, Nhân viên, Voucher, Hóa đơn)
   - lib/modules/tinh_gio/bao_cao_tinh_gio.dart (khối "Các hoạt động tính giờ" trong tab Doanh thu)
-  - lib/core/repositories/dashboard_repository.dart (get_report_stats/daily_revenue/top_products_for_range_v1)
+  - lib/core/repositories/dashboard_repository.dart (get_report_stats/daily_revenue/top_products_for_range_v1, nguồn đơn, tiền huỷ)
+  - lib/core/utils/bao_cao_doanh_thu.dart (tab Doanh thu: kỳ để so, nhận xét "Nhìn nhanh", nguồn đơn, tệp Excel)
   - lib/screens/einvoice_report_tab.dart, lib/screens/bill_lookup_section.dart (tab Hóa đơn)
   - supabase/migrations/20261104_topping_bao_cao_v1.sql (Top sản phẩm / danh mục đã bán tách topping chọn kèm món)
 ---
@@ -21,31 +22,48 @@ nguon:
 - In lại bill (tab Hóa đơn) cần quyền xem lịch sử đơn.
 
 ## Màn hình gồm những gì
-- Đầu trang **"Báo cáo"** + ngày; hai thẻ lớn **"Hôm nay"** (doanh thu, số đơn) và **"Tháng N"** (doanh thu lũy kế); dòng **Chi phí**, **Lợi nhuận**, **TB/đơn**.
+- Đầu trang **"Báo cáo"** + ngày; hai thẻ lớn **"Hôm nay"** (doanh thu, số đơn) và **"Tháng N"** (doanh thu lũy kế); dòng **Chi phí**, **Lợi nhuận**, **TB/đơn**. Chưa ghi khoản chi nào trong Thu Chi thì Chi phí ghi **"Chưa ghi"** và Lợi nhuận ghi **"—"** (không báo lời 100%).
 - Nút **"Báo cáo chuỗi cửa hàng"** (Chủ quán) và làm mới.
 - 8 tab: **Doanh thu**, **Sản phẩm**, **Tài chính**, **Kho**, **Huỷ/Duyệt**, **Nhân viên**, **Voucher**, **Hóa đơn**. Quán bật module **Các hoạt động tính giờ**: tab **Doanh thu** có thêm khối **"Các hoạt động tính giờ"** ở cuối, cùng kỳ đang chọn (lượt chơi, giờ chơi, tiền giờ, giờ đông khách, theo ngày, theo bàn — xem bài Các hoạt động tính giờ). Không bật module thì không có khối này.
 - Mỗi tab chọn kỳ **"Hôm nay" / "Tuần này" / "Tháng này"** và nút ‹ › để lùi/tiến (hôm qua, tuần trước…), hoặc chạm nhãn kỳ để chọn ngày/tuần/tháng.
-- Máy tính bảng / PC: cột phải **"KPI hôm nay"** (Doanh thu, Số đơn, TB/đơn, Chi phí, Lợi nhuận, Biên LN), **"Huỷ Bàn / Huỷ Bill"** (lượt, tiền huỷ), **"Tháng N"** (doanh thu lũy kế).
+- Máy tính bảng / PC: cột phải luôn là số **của hôm nay**, không đổi theo kỳ đang xem bên trái: **"KPI hôm nay"** (Doanh thu, Số đơn, TB/đơn, Chi phí, Lợi nhuận, Biên LN; chưa có khoản chi thì chỉ hiện "Chi phí: Chưa ghi"), **"Huỷ bàn / huỷ bill hôm nay"** (lượt, tiền huỷ), **"Tháng N (lũy kế)"**.
 
 ## Từng tab
 
 ### Doanh thu
 - Nhân viên nào bán nhiều nhất: xem **"Doanh thu theo thu ngân"** ở tab này.
-- In báo cáo cuối ngày: bấm "In báo cáo" ở tab Doanh thu.
+- In báo cáo doanh thu ra giấy hoặc PDF, in báo cáo cuối ngày: bấm "In báo cáo" ở tab Doanh thu.
 - Xem hôm nay, hôm qua, tháng trước bán được bao nhiêu, được nhiêu: mở Báo cáo, tab Doanh thu, chọn kỳ. Trang chủ cũng có "DOANH THU HÔM NAY" cho Chủ quán, Quản lý. Ở Bán hàng, "Đơn gần đây" cũng có tổng hôm nay cho Chủ quán và Quản lý.
-- Thẻ **"Tổng doanh thu …"** (ghi đúng kỳ đang xem: "tháng này", "tháng 10/2026", "tuần 26/10–01/11"): số đơn, TB/đơn.
-- Biểu đồ **"Doanh thu theo giờ"** (hôm nay) hoặc **"Doanh thu theo ngày"** (tuần/tháng; biểu đồ tháng ghi số ngày dưới cột: 1, 9, 17, 25, 30).
-- **"Tóm tắt kỳ này"**: Doanh thu, Số đơn, TB/đơn.
+- Khung **"Nhìn nhanh"** ở đầu tab: vài câu đọc là hiểu, ví dụ "Hôm nay bán 7,2 triệu, 69 đơn, cao hơn 12% so với thứ Bảy tuần trước (cùng giờ)", giờ hoặc ngày đông nhất, món bán chạy nhất, tiền mặt chiếm bao nhiêu, nguồn đơn chính.
+- Thẻ **"Tổng doanh thu …"** (ghi đúng kỳ đang xem: "tháng này", "tháng 10/2026", "tuần 26/10–01/11", "năm 2026"): số đơn, TB/đơn.
+- Biểu đồ **"Doanh thu theo giờ"** (hôm nay), **"Doanh thu theo ngày"** (tuần, 30 ngày qua, tháng; biểu đồ tháng ghi số ngày dưới cột: 1, 9, 17, 25, 30) hoặc **"Doanh thu theo tháng"** (xem cả năm: cột T1…T12). Dòng cam dưới tiêu đề ghi **"Cao nhất: …"** (giờ, ngày hoặc cột bán nhiều nhất).
+- **"Tóm tắt kỳ này"**: Doanh thu, Số đơn, TB/đơn, **Khách tích điểm** (chỉ đếm khách có số điện thoại ghi vào đơn), kèm tăng/giảm so với kỳ trước.
 - **"Theo phương thức thanh toán"** (tiền mặt, chuyển khoản, thẻ, tỷ trọng).
 - **"Doanh thu theo thu ngân"** (mỗi người: tiền mặt / chuyển khoản / thẻ).
 - **"Số bàn phục vụ theo nhân viên"**.
-- **"Tổng hợp bán hàng theo ngày"**: bảng Ngày, Số đơn, Doanh thu, Tiền mặt, Chuyển khoản, Khuyến mại.
-- Nút **"In báo cáo"**: in/lưu PDF "BÁO CÁO DOANH THU …" (tóm tắt, phương thức thanh toán, theo thu ngân, chi tiết từng ngày).
+- **"Món bán chạy"**: 5 món bán nhiều tiền nhất trong kỳ (số phần, doanh thu). Xem cả danh sách, lọc danh mục: tab Sản phẩm.
+- **"Theo nguồn đơn"**, **"Tiền bị trừ"**: xem mục ngay dưới.
+- **"Tổng hợp bán hàng theo ngày"** (xem cả năm thì mỗi dòng là T1…T12): bảng Số đơn, Doanh thu, Tiền mặt, Chuyển khoản, Khuyến mại.
+- Nút **"In báo cáo"**: in/lưu PDF "BÁO CÁO DOANH THU …" (tóm tắt, phương thức thanh toán, theo thu ngân, chi tiết từng ngày hoặc từng tháng; in được cả kỳ khác).
 
 > Doanh thu tính trên **đơn đã thanh toán** (bán quầy, thanh toán bàn, QR mang đi).
 
+### Xuất file Excel (CSV)
+Xuất file Excel, gửi kế toán: tab Doanh thu, bấm nút **"Excel"** (PC ghi "Xuất Excel") cạnh "In báo cáo". App tạo tệp CSV mở được bằng Excel, Google Sheets, theo đúng kỳ đang xem (tóm tắt, so với kỳ trước, tiền mặt / chuyển khoản / thẻ, giảm giá, huỷ, từng ngày hoặc từng tháng, món bán chạy, nguồn đơn) rồi mở bảng chia sẻ để lưu hoặc gửi đi.
+
+### Xem doanh thu 30 ngày qua, cả năm, từ ngày đến ngày
+Xem doanh thu nhiều ngày, cả năm, từ ngày này tới ngày kia: tab Doanh thu, ô thứ tư **"Kỳ khác"**, chọn **"30 ngày qua"**, **"Năm …"** hoặc **"Từ ngày… đến ngày…"** (chọn ngày đầu, ngày cuối trên lịch). Thanh dưới ghi kỳ đang xem, nút **"Đổi"** để chọn lại, nút **X** để về Hôm nay. Kỳ dài hơn 2 tháng thì biểu đồ và bảng gộp theo tháng. Kỳ khác chỉ có ở tab Doanh thu.
+
+### Doanh thu tăng hay giảm so với kỳ trước
+Bán nhiều hơn hay ít hơn kỳ trước: ô **"Tóm tắt kỳ này"** ghi dưới mỗi số **"tăng …%"** (xanh) / **"giảm …%"** (đỏ) / **"bằng"**; dòng nhỏ trên cùng ghi đang so với gì; khung "Nhìn nhanh" cũng nói một câu. Hôm nay so với cùng thứ tuần trước tới cùng giờ; tuần, tháng đang chạy so với kỳ liền trước, đúng bằng số ngày đã qua; năm so với cùng kỳ năm trước; 30 ngày qua, từ–đến so với số ngày liền trước. Kỳ trước chưa có đơn thì không ghi tăng giảm.
+
+### Tiền giảm giá, tiền huỷ món, bán tại bàn hay mang đi
+Ở cuối tab Doanh thu, cùng kỳ đang chọn:
+- **"Theo nguồn đơn"**: tiền và số đơn chia theo **Tại bàn** (gồm đơn QR tại bàn đã duyệt vào bàn), **Bán ở quầy**, **QR mang đi**.
+- **"Tiền bị trừ"**: **Giảm giá, voucher** (số đơn được giảm, tiền giảm) và **Huỷ món, huỷ bàn** (số lượt, tiền huỷ) trong kỳ. Doanh thu ở trên đã trừ giảm giá; món, bàn bị huỷ không tính vào doanh thu. Xem chi tiết từng lượt huỷ: tab Huỷ/Duyệt.
+
 ### Sản phẩm
-- Món nào bán chạy, lời nhiều nhất coi ở đây: tab này xếp theo doanh thu, chưa xếp theo tiền lời. Muốn xem % lãi từng món: Kho Chuyên Nghiệp, phần Công thức.
+- Món nào bán chạy, lời nhiều nhất coi ở đây (tab Doanh thu chỉ có 5 món đầu): tab này xếp theo doanh thu, chưa xếp theo tiền lời. Muốn xem % lãi từng món: Kho Chuyên Nghiệp, phần Công thức.
 - Lọc theo danh mục; **"Top sản phẩm bán chạy"**: số phần, giá trung bình/phần, doanh thu; xếp theo doanh thu, thanh màu dưới mỗi món dài theo doanh thu.
 - Topping chọn kèm món cũng có dòng riêng; lọc **"Topping"** để xem riêng.
 

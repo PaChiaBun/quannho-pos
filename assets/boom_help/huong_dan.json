@@ -1,6 +1,6 @@
 {
- "version": 202612050315,
- "hash": "dcb72938f5815fac2f26839edda282cda83eb8301a913969f126622e32774ed8",
+ "version": 202612050638,
+ "hash": "2df1fd0bbd6d819319d4da9cfa6e54d794a4c4946d555cc12164d0fa75969c8d",
  "chunks": [
   {
    "id": "ban-hang#ban-hang-la-gi",
@@ -488,7 +488,7 @@
    "module_name": "Báo cáo",
    "section": "",
    "title": "Màn hình gồm những gì",
-   "text": "• Đầu trang \"Báo cáo\" + ngày; hai thẻ lớn \"Hôm nay\" (doanh thu, số đơn) và \"Tháng N\" (doanh thu lũy kế); dòng Chi phí, Lợi nhuận, TB/đơn.\n• Nút \"Báo cáo chuỗi cửa hàng\" (Chủ quán) và làm mới.\n• 8 tab: Doanh thu, Sản phẩm, Tài chính, Kho, Huỷ/Duyệt, Nhân viên, Voucher, Hóa đơn. Quán bật module Các hoạt động tính giờ: tab Doanh thu có thêm khối \"Các hoạt động tính giờ\" ở cuối, cùng kỳ đang chọn (lượt chơi, giờ chơi, tiền giờ, giờ đông khách, theo ngày, theo bàn — xem bài Các hoạt động tính giờ). Không bật module thì không có khối này.\n• Mỗi tab chọn kỳ \"Hôm nay\" / \"Tuần này\" / \"Tháng này\" và nút ‹ › để lùi/tiến (hôm qua, tuần trước…), hoặc chạm nhãn kỳ để chọn ngày/tuần/tháng.\n• Máy tính bảng / PC: cột phải \"KPI hôm nay\" (Doanh thu, Số đơn, TB/đơn, Chi phí, Lợi nhuận, Biên LN), \"Huỷ Bàn / Huỷ Bill\" (lượt, tiền huỷ), \"Tháng N\" (doanh thu lũy kế)."
+   "text": "• Đầu trang \"Báo cáo\" + ngày; hai thẻ lớn \"Hôm nay\" (doanh thu, số đơn) và \"Tháng N\" (doanh thu lũy kế); dòng Chi phí, Lợi nhuận, TB/đơn. Chưa ghi khoản chi nào trong Thu Chi thì Chi phí ghi \"Chưa ghi\" và Lợi nhuận ghi \"—\" (không báo lời 100%).\n• Nút \"Báo cáo chuỗi cửa hàng\" (Chủ quán) và làm mới.\n• 8 tab: Doanh thu, Sản phẩm, Tài chính, Kho, Huỷ/Duyệt, Nhân viên, Voucher, Hóa đơn. Quán bật module Các hoạt động tính giờ: tab Doanh thu có thêm khối \"Các hoạt động tính giờ\" ở cuối, cùng kỳ đang chọn (lượt chơi, giờ chơi, tiền giờ, giờ đông khách, theo ngày, theo bàn — xem bài Các hoạt động tính giờ). Không bật module thì không có khối này.\n• Mỗi tab chọn kỳ \"Hôm nay\" / \"Tuần này\" / \"Tháng này\" và nút ‹ › để lùi/tiến (hôm qua, tuần trước…), hoặc chạm nhãn kỳ để chọn ngày/tuần/tháng.\n• Máy tính bảng / PC: cột phải luôn là số của hôm nay, không đổi theo kỳ đang xem bên trái: \"KPI hôm nay\" (Doanh thu, Số đơn, TB/đơn, Chi phí, Lợi nhuận, Biên LN; chưa có khoản chi thì chỉ hiện \"Chi phí: Chưa ghi\"), \"Huỷ bàn / huỷ bill hôm nay\" (lượt, tiền huỷ), \"Tháng N (lũy kế)\"."
   },
   {
    "id": "bao-cao#tung-tab-doanh-thu",
@@ -496,7 +496,39 @@
    "module_name": "Báo cáo",
    "section": "Từng tab",
    "title": "Doanh thu",
-   "text": "• Nhân viên nào bán nhiều nhất: xem \"Doanh thu theo thu ngân\" ở tab này.\n• In báo cáo cuối ngày: bấm \"In báo cáo\" ở tab Doanh thu.\n• Xem hôm nay, hôm qua, tháng trước bán được bao nhiêu, được nhiêu: mở Báo cáo, tab Doanh thu, chọn kỳ. Trang chủ cũng có \"DOANH THU HÔM NAY\" cho Chủ quán, Quản lý. Ở Bán hàng, \"Đơn gần đây\" cũng có tổng hôm nay cho Chủ quán và Quản lý.\n• Thẻ \"Tổng doanh thu …\" (ghi đúng kỳ đang xem: \"tháng này\", \"tháng 10/2026\", \"tuần 26/10–01/11\"): số đơn, TB/đơn.\n• Biểu đồ \"Doanh thu theo giờ\" (hôm nay) hoặc \"Doanh thu theo ngày\" (tuần/tháng; biểu đồ tháng ghi số ngày dưới cột: 1, 9, 17, 25, 30).\n• \"Tóm tắt kỳ này\": Doanh thu, Số đơn, TB/đơn.\n• \"Theo phương thức thanh toán\" (tiền mặt, chuyển khoản, thẻ, tỷ trọng).\n• \"Doanh thu theo thu ngân\" (mỗi người: tiền mặt / chuyển khoản / thẻ).\n• \"Số bàn phục vụ theo nhân viên\".\n• \"Tổng hợp bán hàng theo ngày\": bảng Ngày, Số đơn, Doanh thu, Tiền mặt, Chuyển khoản, Khuyến mại.\n• Nút \"In báo cáo\": in/lưu PDF \"BÁO CÁO DOANH THU …\" (tóm tắt, phương thức thanh toán, theo thu ngân, chi tiết từng ngày).\n\nDoanh thu tính trên đơn đã thanh toán (bán quầy, thanh toán bàn, QR mang đi)."
+   "text": "• Nhân viên nào bán nhiều nhất: xem \"Doanh thu theo thu ngân\" ở tab này.\n• In báo cáo doanh thu ra giấy hoặc PDF, in báo cáo cuối ngày: bấm \"In báo cáo\" ở tab Doanh thu.\n• Xem hôm nay, hôm qua, tháng trước bán được bao nhiêu, được nhiêu: mở Báo cáo, tab Doanh thu, chọn kỳ. Trang chủ cũng có \"DOANH THU HÔM NAY\" cho Chủ quán, Quản lý. Ở Bán hàng, \"Đơn gần đây\" cũng có tổng hôm nay cho Chủ quán và Quản lý.\n• Khung \"Nhìn nhanh\" ở đầu tab: vài câu đọc là hiểu, ví dụ \"Hôm nay bán 7,2 triệu, 69 đơn, cao hơn 12% so với thứ Bảy tuần trước (cùng giờ)\", giờ hoặc ngày đông nhất, món bán chạy nhất, tiền mặt chiếm bao nhiêu, nguồn đơn chính.\n• Thẻ \"Tổng doanh thu …\" (ghi đúng kỳ đang xem: \"tháng này\", \"tháng 10/2026\", \"tuần 26/10–01/11\", \"năm 2026\"): số đơn, TB/đơn.\n• Biểu đồ \"Doanh thu theo giờ\" (hôm nay), \"Doanh thu theo ngày\" (tuần, 30 ngày qua, tháng; biểu đồ tháng ghi số ngày dưới cột: 1, 9, 17, 25, 30) hoặc \"Doanh thu theo tháng\" (xem cả năm: cột T1…T12). Dòng cam dưới tiêu đề ghi \"Cao nhất: …\" (giờ, ngày hoặc cột bán nhiều nhất).\n• \"Tóm tắt kỳ này\": Doanh thu, Số đơn, TB/đơn, Khách tích điểm (chỉ đếm khách có số điện thoại ghi vào đơn), kèm tăng/giảm so với kỳ trước.\n• \"Theo phương thức thanh toán\" (tiền mặt, chuyển khoản, thẻ, tỷ trọng).\n• \"Doanh thu theo thu ngân\" (mỗi người: tiền mặt / chuyển khoản / thẻ).\n• \"Số bàn phục vụ theo nhân viên\".\n• \"Món bán chạy\": 5 món bán nhiều tiền nhất trong kỳ (số phần, doanh thu). Xem cả danh sách, lọc danh mục: tab Sản phẩm.\n• \"Theo nguồn đơn\", \"Tiền bị trừ\": xem mục ngay dưới.\n• \"Tổng hợp bán hàng theo ngày\" (xem cả năm thì mỗi dòng là T1…T12): bảng Số đơn, Doanh thu, Tiền mặt, Chuyển khoản, Khuyến mại.\n• Nút \"In báo cáo\": in/lưu PDF \"BÁO CÁO DOANH THU …\" (tóm tắt, phương thức thanh toán, theo thu ngân, chi tiết từng ngày hoặc từng tháng; in được cả kỳ khác).\n\nDoanh thu tính trên đơn đã thanh toán (bán quầy, thanh toán bàn, QR mang đi)."
+  },
+  {
+   "id": "bao-cao#tung-tab-xuat-file-excel-csv",
+   "module": "report",
+   "module_name": "Báo cáo",
+   "section": "Từng tab",
+   "title": "Xuất file Excel (CSV)",
+   "text": "Xuất file Excel, gửi kế toán: tab Doanh thu, bấm nút \"Excel\" (PC ghi \"Xuất Excel\") cạnh \"In báo cáo\". App tạo tệp CSV mở được bằng Excel, Google Sheets, theo đúng kỳ đang xem (tóm tắt, so với kỳ trước, tiền mặt / chuyển khoản / thẻ, giảm giá, huỷ, từng ngày hoặc từng tháng, món bán chạy, nguồn đơn) rồi mở bảng chia sẻ để lưu hoặc gửi đi."
+  },
+  {
+   "id": "bao-cao#tung-tab-xem-doanh-thu-30-ngay-qua-ca-nam-tu-ngay-den-ngay",
+   "module": "report",
+   "module_name": "Báo cáo",
+   "section": "Từng tab",
+   "title": "Xem doanh thu 30 ngày qua, cả năm, từ ngày đến ngày",
+   "text": "Xem doanh thu nhiều ngày, cả năm, từ ngày này tới ngày kia: tab Doanh thu, ô thứ tư \"Kỳ khác\", chọn \"30 ngày qua\", \"Năm …\" hoặc \"Từ ngày… đến ngày…\" (chọn ngày đầu, ngày cuối trên lịch). Thanh dưới ghi kỳ đang xem, nút \"Đổi\" để chọn lại, nút X để về Hôm nay. Kỳ dài hơn 2 tháng thì biểu đồ và bảng gộp theo tháng. Kỳ khác chỉ có ở tab Doanh thu."
+  },
+  {
+   "id": "bao-cao#tung-tab-doanh-thu-tang-hay-giam-so-voi-ky-truoc",
+   "module": "report",
+   "module_name": "Báo cáo",
+   "section": "Từng tab",
+   "title": "Doanh thu tăng hay giảm so với kỳ trước",
+   "text": "Bán nhiều hơn hay ít hơn kỳ trước: ô \"Tóm tắt kỳ này\" ghi dưới mỗi số \"tăng …%\" (xanh) / \"giảm …%\" (đỏ) / \"bằng\"; dòng nhỏ trên cùng ghi đang so với gì; khung \"Nhìn nhanh\" cũng nói một câu. Hôm nay so với cùng thứ tuần trước tới cùng giờ; tuần, tháng đang chạy so với kỳ liền trước, đúng bằng số ngày đã qua; năm so với cùng kỳ năm trước; 30 ngày qua, từ–đến so với số ngày liền trước. Kỳ trước chưa có đơn thì không ghi tăng giảm."
+  },
+  {
+   "id": "bao-cao#tung-tab-tien-giam-gia-tien-huy-mon-ban-tai-ban-hay-mang-di",
+   "module": "report",
+   "module_name": "Báo cáo",
+   "section": "Từng tab",
+   "title": "Tiền giảm giá, tiền huỷ món, bán tại bàn hay mang đi",
+   "text": "Ở cuối tab Doanh thu, cùng kỳ đang chọn:\n• \"Theo nguồn đơn\": tiền và số đơn chia theo Tại bàn (gồm đơn QR tại bàn đã duyệt vào bàn), Bán ở quầy, QR mang đi.\n• \"Tiền bị trừ\": Giảm giá, voucher (số đơn được giảm, tiền giảm) và Huỷ món, huỷ bàn (số lượt, tiền huỷ) trong kỳ. Doanh thu ở trên đã trừ giảm giá; món, bàn bị huỷ không tính vào doanh thu. Xem chi tiết từng lượt huỷ: tab Huỷ/Duyệt."
   },
   {
    "id": "bao-cao#tung-tab-san-pham",
@@ -504,7 +536,7 @@
    "module_name": "Báo cáo",
    "section": "Từng tab",
    "title": "Sản phẩm",
-   "text": "• Món nào bán chạy, lời nhiều nhất coi ở đây: tab này xếp theo doanh thu, chưa xếp theo tiền lời. Muốn xem % lãi từng món: Kho Chuyên Nghiệp, phần Công thức.\n• Lọc theo danh mục; \"Top sản phẩm bán chạy\": số phần, giá trung bình/phần, doanh thu; xếp theo doanh thu, thanh màu dưới mỗi món dài theo doanh thu.\n• Topping chọn kèm món cũng có dòng riêng; lọc \"Topping\" để xem riêng."
+   "text": "• Món nào bán chạy, lời nhiều nhất coi ở đây (tab Doanh thu chỉ có 5 món đầu): tab này xếp theo doanh thu, chưa xếp theo tiền lời. Muốn xem % lãi từng món: Kho Chuyên Nghiệp, phần Công thức.\n• Lọc theo danh mục; \"Top sản phẩm bán chạy\": số phần, giá trung bình/phần, doanh thu; xếp theo doanh thu, thanh màu dưới mỗi món dài theo doanh thu.\n• Topping chọn kèm món cũng có dòng riêng; lọc \"Topping\" để xem riêng."
   },
   {
    "id": "bao-cao#tung-tab-tai-chinh",
