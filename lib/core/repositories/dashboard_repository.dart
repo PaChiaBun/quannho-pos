@@ -133,6 +133,8 @@ class DashboardRepository {
   }
 
   /// Đơn đã thanh toán trong kỳ chia theo nguồn (tại bàn / quầy / QR mang đi) + tổng giảm giá (05/12).
+  /// shortcut: tải từng đơn về cộng (quán đông nhất 12/2026 ~12.000 đơn/năm = 12 lượt tải, chạy sau phần chính);
+  /// quán vượt ~50.000 đơn/năm thì chuyển sang hàm máy chủ gộp sẵn.
   Future<NguonVaGiam> getNguonVaGiam(int from, int to) async {
     final storeId = await _storeId();
     if (storeId == null || to <= from) return NguonVaGiam.empty;

@@ -30,6 +30,7 @@ import '../core/widgets/order_detail_dialog.dart';
 import '../core/utils/app_logger.dart';
 import 'einvoice_report_tab.dart';
 import '../modules/tinh_gio/bao_cao_tinh_gio.dart' show BaoCaoTinhGioKhoi, khoangTuKy;
+import '../modules/tinh_gio/tinh_gio.dart' show kDanhMucTienGio;
 import '../modules/tinh_gio/tinh_gio_widgets.dart' show tinhGioModuleActiveProvider;
 import '../core/utils/stagger.dart';
 import 'chain_report_screen.dart';
@@ -503,6 +504,8 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
   DashboardStats? _statsTruoc;
   String? _nhanSo;
   List<TopProduct> _top = const [];
+  /// Phần số phụ (_taiThem) chưa xong: khối dưới hiện đang tải, nút Excel chờ (tránh tệp thiếu số).
+  bool _dangTaiThem = false;
   NguonVaGiam _nguon = NguonVaGiam.empty;
   ({double tien, int luot}) _huy = (tien: 0.0, luot: 0);
 
@@ -547,7 +550,7 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
     try {
       final repo = ref.read(dashboardRepositoryProvider);
       final (from, to) = _khoang();
-      setState(() { _statsTruoc = null; _top = const []; _nguon = NguonVaGiam.empty; _huy = (tien: 0.0, luot: 0); });
+      setState(() { _statsTruoc = null; _top = const []; _nguon = NguonVaGiam.empty; _huy = (tien: 0.0, luot: 0); _dangTaiThem = true; });
       unawaited(_taiThem(from, to, requestId));
       if (_theoGio) {
         final stats = await repo.getStatsForRange(from, to);
@@ -601,7 +604,7 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
 
     final r = await Future.wait([
       thu(repo.getStatsForRange(tr.ky.tu.millisecondsSinceEpoch, tr.ky.den.millisecondsSinceEpoch)),
-      thu(repo.getTopProductsForRangeCompat(from, to, limit: 5)),
+      thu(repo.getTopProductsForRangeCompat(from, to, limit: 10)), // dư chỗ để bỏ món tiền giờ
       thu(repo.getNguonVaGiam(from, to)),
       thu(repo.getVoidStatsForRange(from, to)),
     ]);
@@ -609,9 +612,20 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
     setState(() {
       _statsTruoc = r[0] as DashboardStats?;
       _nhanSo = tr.nhan;
-      _top = (r[1] as List<TopProduct>?) ?? const [];
+      // Món giá giờ (danh mục "Tiền giờ") không phải món ăn uống: đã có khối "Các hoạt động tính giờ"
+      // (Demo 05/12: "Tiền giờ 60.000 đ — 13 phần" lọt top 5). Tab Sản phẩm vẫn liệt kê đủ.
+      // shortcut: danh mục chỉ biết khi danh sách món đã tải ở màn khác; chưa tải thì nhận theo tên app tự đặt.
+      final monGio = {
+        for (final p in ref.read(allProductsProvider).value ?? const [])
+          if (p.category == kDanhMucTienGio) p.id
+      };
+      _top = ((r[1] as List<TopProduct>?) ?? const <TopProduct>[])
+          .where((m) => !monGio.contains(m.productId) && !laTenMonGio(m.productName))
+          .take(5)
+          .toList();
       _nguon = (r[2] as NguonVaGiam?) ?? NguonVaGiam.empty;
       _huy = (r[3] as ({double tien, int luot})?) ?? (tien: 0.0, luot: 0);
+      _dangTaiThem = false;
     });
   }
 
@@ -951,7 +965,7 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              onPressed: _loading ? null : () => _xuatCsv(context),
+              onPressed: _loading || _dangTaiThem ? null : () => _xuatCsv(context),
               icon: const Icon(Icons.table_view_rounded, size: 18),
               label: Text(MediaQuery.sizeOf(context).width >= 900 ? 'Xuất Excel' : 'Excel',
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
@@ -1138,6 +1152,7 @@ class _RevenueTabState extends ConsumerState<_RevenueTab> {
 
   /// Món bán chạy, nguồn đơn, tiền bị trừ của kỳ (05/12: gom vào tab Doanh thu, không thêm tab).
   Widget _buildThem() {
+    if (_dangTaiThem) return const _LoadingCard();
     final money = NumberFormat('#,###', 'vi_VN');
     String vnd(double v) => '${money.format(v.round())} đ';
     BoxDecoration hop() => BoxDecoration(

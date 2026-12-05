@@ -24,12 +24,12 @@
       "lib/screens/settings_screen.dart": "5aaae5ff95f6334b"
     },
     "bao-cao.md": {
-      "lib/core/repositories/dashboard_repository.dart": "fe51af90a56d5b31",
-      "lib/core/utils/bao_cao_doanh_thu.dart": "77c9c59f125dca37",
+      "lib/core/repositories/dashboard_repository.dart": "47bfad3da35116a1",
+      "lib/core/utils/bao_cao_doanh_thu.dart": "40443bae9c0c4cb1",
       "lib/modules/tinh_gio/bao_cao_tinh_gio.dart": "1b8e232d3606277e",
       "lib/screens/bill_lookup_section.dart": "5ffa6b912dcf7002",
       "lib/screens/einvoice_report_tab.dart": "edfadf318db1980b",
-      "lib/screens/report_screen.dart": "b482652d457dd22a",
+      "lib/screens/report_screen.dart": "4d5a3f59243346ab",
       "supabase/migrations/20261104_topping_bao_cao_v1.sql": "90417bacd6051a33"
     },
     "bep.md": {

@@ -41,7 +41,7 @@ nguon:
 - **"Theo phương thức thanh toán"** (tiền mặt, chuyển khoản, thẻ, tỷ trọng).
 - **"Doanh thu theo thu ngân"** (mỗi người: tiền mặt / chuyển khoản / thẻ).
 - **"Số bàn phục vụ theo nhân viên"**.
-- **"Món bán chạy"**: 5 món bán nhiều tiền nhất trong kỳ (số phần, doanh thu). Xem cả danh sách, lọc danh mục: tab Sản phẩm.
+- **"Món bán chạy"**: 5 món bán nhiều tiền nhất trong kỳ (số phần, doanh thu), không tính tiền giờ của bàn tính giờ. Xem cả danh sách, lọc danh mục: tab Sản phẩm.
 - **"Theo nguồn đơn"**, **"Tiền bị trừ"**: xem mục ngay dưới.
 - **"Tổng hợp bán hàng theo ngày"** (xem cả năm thì mỗi dòng là T1…T12): bảng Số đơn, Doanh thu, Tiền mặt, Chuyển khoản, Khuyến mại.
 - Nút **"In báo cáo"**: in/lưu PDF "BÁO CÁO DOANH THU …" (tóm tắt, phương thức thanh toán, theo thu ngân, chi tiết từng ngày hoặc từng tháng; in được cả kỳ khác).

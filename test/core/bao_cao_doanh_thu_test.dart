@@ -43,11 +43,27 @@ void main() {
       expect(r.nhan, 'so với cùng kỳ năm 2029');
     });
 
+    test('từ–đến có hôm nay: lùi nguyên số ngày, so cùng giờ', () {
+      final r = kyTruoc(tu: DateTime(2030, 12, 5), den: DateTime(2030, 12, 6), loai: 'tuy', now: DateTime(2030, 12, 5, 10));
+      expect((r.ky.tu, r.ky.den), (DateTime(2030, 12, 4), DateTime(2030, 12, 4, 10)));
+      expect(r.nhan, 'so với 1 ngày liền trước');
+      final n5 = kyTruoc(tu: DateTime(2030, 12, 1), den: DateTime(2030, 12, 6), loai: 'tuy', now: DateTime(2030, 12, 5, 10));
+      expect((n5.ky.tu, n5.ky.den), (DateTime(2030, 11, 26), DateTime(2030, 11, 30, 10)));
+      expect(n5.nhan, 'so với 5 ngày liền trước');
+    });
+
     test('30 ngày qua: so 30 ngày liền trước', () {
       final r = kyTruoc(tu: DateTime(2030, 11, 6), den: DateTime(2030, 12, 6), loai: 'tuy', now: DateTime(2030, 12, 7));
       expect((r.ky.tu, r.ky.den), (DateTime(2030, 10, 7), DateTime(2030, 11, 6)));
       expect(r.nhan, 'so với 30 ngày liền trước');
     });
+  });
+
+  test('tên món giá giờ', () {
+    expect(laTenMonGio('Tiền giờ 60.000 đ'), isTrue);
+    expect(laTenMonGio('Giờ chơi 60.000 đ/giờ'), isTrue);
+    expect(laTenMonGio('Trà đào cam sả'), isFalse);
+    expect(laTenMonGio('Combo 2 giờ'), isFalse);
   });
 
   test('đổi phần trăm', () {

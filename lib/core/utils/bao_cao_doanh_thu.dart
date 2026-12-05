@@ -41,10 +41,17 @@ const _kThu = ['', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ S�
         nhan: 'so với cùng kỳ năm ${tu.year - 1}',
       );
     default:
-      final soNgay = (daQua.inHours / 24).ceil();
-      return (ky: (tu: tu.subtract(daQua), den: tu), nhan: 'so với $soNgay ngày liền trước');
+      // Lùi nguyên số ngày của kỳ rồi lấy đúng phần đã qua: 05/12–05/12 lúc 10:00 so 0h–10h ngày 04/12,
+      // không so 14h–24h hôm qua (bản đầu lấy [tu − phần đã qua, tu)).
+      final soNgay = (den.difference(tu).inHours / 24).round();
+      final t = DateTime(tu.year, tu.month, tu.day - soNgay);
+      return (ky: (tu: t, den: t.add(daQua)), nhan: 'so với $soNgay ngày liền trước');
   }
 }
+
+/// Tên app tự đặt cho món giá giờ: "Tiền giờ 60.000 đ" (cũ), "Giờ chơi 60.000 đ/giờ" (từ 26/11).
+/// Dùng khi danh sách món chưa tải để biết danh mục.
+bool laTenMonGio(String ten) => ten.startsWith('Tiền giờ ') || ten.startsWith('Giờ chơi ');
 
 /// "tăng 12%" / "giảm 5,0%" / "bằng"; null khi kỳ trước không có số (không so được).
 /// Viết bằng chữ, không dùng ▲▼: phông của app không có hai ký hiệu này (ảnh thử 05/12 ra ô vuông).
@@ -144,7 +151,8 @@ List<String> nhanXetDoanhThu({
         ? 'Tiền mặt chiếm $pm%.'
         : 'Chuyển khoản, thẻ chiếm ${((chuyenKhoan + the) / mau * 100).round()}%.');
   }
-  if (nguon.nguon.length > 1 && nguon.tong > 0) {
+  // Nguồn đứng đầu là "Khác" (đơn mẫu của quán Demo) thì câu này không giúp gì, bỏ.
+  if (nguon.nguon.length > 1 && nguon.tong > 0 && nguon.nguon.first.nguon != 'Khác') {
     final n = nguon.nguon.first;
     out.add('${n.nguon} chiếm ${(n.tien / nguon.tong * 100).round()}% tiền đơn.');
   }
