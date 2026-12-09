@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../providers/finance_providers.dart';
+import '../repository/finance_repository.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/money_formatter.dart';
 
@@ -172,7 +173,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                     data: (cats) => Wrap(
                       spacing: 8, runSpacing: 8,
                       // Doanh thu bán hàng do máy tự ghi khi thanh toán — ghi tay sẽ trùng doanh thu.
-                      children: cats
+                      children: [...cats
                           .where((c) => !(c.type == 'income' &&
                               (c.isSystem || c.name == 'Doanh thu bán hàng')))
                           .map((c) {
@@ -210,7 +211,13 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                             ),
                           ),
                         );
-                      }).toList(),
+                      }),
+                        ActionChip(
+                          avatar: const Icon(Icons.add_rounded, size: 16),
+                          label: const Text('Thêm'),
+                          onPressed: () => _addCategory(cats),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -297,6 +304,49 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           fontSize: 13,
           fontWeight: FontWeight.w600,
           color: _kMuted));
+
+  Future<void> _addCategory(List<FinanceCategoryModel> cats) async {
+    var typed = '';
+    final name = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(_type == 'income' ? 'Danh mục thu mới' : 'Danh mục chi mới'),
+        content: TextField(
+          onChanged: (v) => typed = v,
+          autofocus: true,
+          maxLength: 40,
+          decoration: const InputDecoration(hintText: 'Ví dụ: Gas, Rác, Sửa chữa'),
+          onSubmitted: (v) => Navigator.pop(c, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Huỷ')),
+          FilledButton(onPressed: () => Navigator.pop(c, typed), child: const Text('Thêm')),
+        ],
+      ),
+    );
+    final type = _type;
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isEmpty || !mounted) return;
+    // Trùng tên (không phân biệt hoa thường) thì chọn danh mục có sẵn, không tạo thêm.
+    final same = cats.where((c) => c.name.trim().toLowerCase() == trimmed.toLowerCase());
+    if (same.isNotEmpty) {
+      setState(() => _selectedCategoryId = same.first.id);
+      return;
+    }
+    try {
+      final id = await ref.read(financeRepositoryProvider).createCategory(name: trimmed, type: type);
+      ref.invalidate(type == 'income' ? incomeCategoriesProvider : expenseCategoriesProvider);
+      if (mounted && _type == type) setState(() => _selectedCategoryId = id);
+    } catch (e, st) {
+      AppLogger.error('finance', 'Lỗi tạo danh mục thu chi: $e', e, st);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Chưa tạo được danh mục. Kiểm tra mạng hoặc nhờ Chủ quán thử lại.'),
+          backgroundColor: _kRed,
+        ));
+      }
+    }
+  }
 
   Future<void> _submit() async {
     final amount = double.tryParse(

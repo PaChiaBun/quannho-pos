@@ -40,6 +40,8 @@
 - `screens/finance_screen.dart` (24KB)
 - `modules/finance/` (3 files)
 - Ghi thu, ghi chi, báo cáo tài chính
+- Tạo danh mục thu/chi riêng: nút "+ Thêm" trong màn ghi thu/chi (trùng tên thì chọn danh mục có sẵn)
+- Chốt kỳ lương "Đã trả" → máy chủ tự ghi phiếu chi lương theo quỹ tiền mặt / chuyển khoản
 
 ### 🏆 Điểm / Loyalty (index 4)
 - `screens/loyalty_screen.dart` (61KB)
@@ -205,7 +207,9 @@ ALTER PUBLICATION supabase_realtime ADD TABLE store_roles;
 
 ---
 
-## Hóa đơn điện tử (nền tảng, chưa phát hành tự động)
+## Hóa đơn điện tử (nền tảng — TẠM GỠ KHỎI MÀN HÌNH từ 27/10/2026)
+
+Quyết định của Chủ Quán: chưa tích hợp hóa đơn điện tử (chỉ 3–4 quán chạy thật, chưa quán nào bắt buộc). Công tắc đã gỡ khỏi Cài đặt; tab "Hóa đơn" ở Báo cáo **giữ lại** (Chủ Quán chọn 31/10) nhưng chỉ còn "Tra cứu & in lại bill" — phần hoá đơn điện tử ẩn bằng `_kEinvoiceVisible = false` trong `einvoice_report_tab.dart`, không gọi máy chủ. Các tệp `einvoice_*` và migration `20261016_einvoice_foundation_v1.sql` còn lưu, chưa áp, chưa gắn. Mô tả dưới đây là thiết kế khi mở lại.
 
 - Cài đặt → công tắc "Hóa đơn điện tử": chỉ Chủ quán thấy, cần PIN duyệt nhanh, có audit. Mặc định tắt. Tắt/bật không ảnh hưởng doanh thu.
 - Báo cáo → tab "Hóa đơn": số tiền đã xuất hóa đơn, đối chiếu với doanh thu bill cùng kỳ, chờ xử lý, lỗi/từ chối, danh sách hóa đơn cần xử lý. Số liệu là 0 cho đến khi có worker phát hành meInvoice.

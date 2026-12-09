@@ -612,7 +612,7 @@ class _TaskCardState extends State<_TaskCard> {
     if (t == null || t == 'Cuối ca' || t == 'Khác') return false;
     final parts = t.split(':');
     if (parts.length < 2) return false;
-    final targetMins = int.tryParse(parts[0])! * 60 + int.tryParse(parts[1])!;
+    final targetMins = (int.tryParse(parts[0]) ?? 0) * 60 + (int.tryParse(parts[1]) ?? 0);
     final now = DateTime.now();
     return (now.hour * 60 + now.minute) > targetMins + 15;
   }

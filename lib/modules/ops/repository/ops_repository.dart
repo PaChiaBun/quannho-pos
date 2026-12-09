@@ -466,10 +466,12 @@ class OpsRepository {
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
-  String _todayStr() {
-    final now = DateTime.now();
-    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-  }
+  String _todayStr() => _opsTodayStr();
+}
+
+String _opsTodayStr() {
+  final now = DateTime.now();
+  return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -828,8 +830,10 @@ class OpsDailyLogModel {
   });
 
   bool get isCompleted => status == 'completed';
-  bool get isMissed    => status == 'missed';
-  bool get isPending   => status == 'pending';
+  // Không có job nào đặt 'missed' → việc của ngày đã qua mà còn 'pending' coi như Bỏ sót.
+  bool get isMissed    => status == 'missed' ||
+      (status == 'pending' && logDate.isNotEmpty && logDate.compareTo(_opsTodayStr()) < 0);
+  bool get isPending   => status == 'pending' && !isMissed;
 
   factory OpsDailyLogModel.fromMap(Map<String, dynamic> m) => OpsDailyLogModel(
     id:            m['id'] as String,

@@ -70,3 +70,6 @@ supabase/.env.staging.local
 supabase/candidate_baseline_schema.sql
 supabase/backups/
 supabase/snapshots/
+
+# Kết quả chấm Boom (cham_tu_van.ts, cham_gpt.ts)
+supabase/functions/boom-chat/build/

@@ -1442,50 +1442,7 @@ class TinhLuongRepository {
     return count;
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // FINANCE INTEGRATION — ghi chi phí lương vào finance_records
-  // ═══════════════════════════════════════════════════════════════════════════
-
-  static Future<void> recordPayrollExpense({
-    required String periodId,
-    required String periodName,
-    required double totalAmount,
-    String fundType = 'transfer',
-  }) async {
-    final storeId = await _storeId();
-    if (storeId == null) return;
-    try {
-      // ‼️ Idempotency: kiểm tra đã tồn tại bản ghi chi lương cho kỳ này chưa
-      // Tránh duplicate nếu 2 admin đồng thời bấm "Trả lương" cho NV cuối
-      final existing = await _sb
-          .from('finance_records')
-          .select('id')
-          .eq('store_id', storeId)
-          .eq('reference_id', periodId)
-          .eq('is_auto', true)
-          .maybeSingle();
-      if (existing != null) {
-        debugPrint(
-          '[TinhLuong] recordPayrollExpense skipped — already exists for $periodId',
-        );
-        return;
-      }
-
-      await _sb.from('finance_records').insert({
-        'id': _uuid.v4(),
-        'store_id': storeId,
-        'type': 'expense',
-        'amount': totalAmount,
-        'description': 'Chi lương: $periodName',
-        'reference_id': periodId,
-        'is_auto': true,
-        'recorded_at': DateTime.now().toUtc().toIso8601String(),
-        'fund_type': fundType,
-      });
-    } catch (e) {
-      debugPrint('[TinhLuong] recordPayrollExpense silent fail: $e');
-    }
-  }
+  // Phiếu chi lương vào Thu Chi do máy chủ ghi khi kỳ chuyển 'paid' (trigger payroll_paid_to_finance_v1).
 
   // ─── REALTIME SHIFT & MONTHLY EARNINGS CALCULATOR ──────────────────────────────
 

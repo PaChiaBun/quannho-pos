@@ -36,12 +36,14 @@ const job = CA.filter((c: any) => !IDS.length || IDS.includes(`${c.bo}:${c.id}`)
   let a = ''; let viet_lai = false;
   try { a = await goi(L, c.q, msgs, ban); } catch { a = ''; }
   const goc = `${L.soLieuGoc(c.q, { facts, modules, now: NOW })}\n${thoiTiet}`;
+  const a0 = a; // câu trả lời đầu, trước khi viết lại (đo tác dụng lần viết lại, lần 213)
   const loi = a ? L.kiemTraLoi(a, goc) : [];
   const loi_kiem = loi.map((x: string) => x.slice(0, 60)); // 09/11 lô D: xem kiểm số bắt gì
-  if (loi.length) { try { const b = await goi(L, c.q, [...msgs, { role: 'assistant', content: a }, { role: 'user', content: L.noteKiem(loi) }], 'viet_lai'); if (b) { a = b; viet_lai = true; } } catch { /* giữ */ } }
+  // KHONG_VL_B=1: bản B bỏ lần viết lại sau kiểm số (đo 09/11 lần 213)
+  if (loi.length && !(ban === 'B' && Deno.env.get('KHONG_VL_B') === '1')) { try { const b = await goi(L, c.q, [...msgs, { role: 'assistant', content: a }, { role: 'user', content: L.noteKiem(loi) }], 'viet_lai'); if (b) { a = b; viet_lai = true; } } catch { /* giữ */ } }
   if (a) a = L.ghiApTay(L.gonKhiKhongDon ? L.gonKhiKhongDon(a, goc) : a);
   out.push({ id: c.id, bo: c.bo, ban, r, loai: c.loai, quan: c.quan, q: c.q, ho_so: s.mo_ta, cau_truoc: '', van_de: [`Trời (dự báo giả để đo): ${c.troi}`],
-    y_chinh: c.y_chinh, can_tranh: c.can_tranh, kh: goc, a, viet_lai, loi_kiem, co_tt: !!thoiTiet });
+    y_chinh: c.y_chinh, can_tranh: c.can_tranh, kh: goc, a, a0, viet_lai, loi_kiem, co_tt: !!thoiTiet });
 })));
 for (let i = 0; i < job.length; i += 12) await Promise.all(job.slice(i, i + 12).map((f: any) => f()));
 await Deno.writeTextFile(Deno.args[1], JSON.stringify(out));

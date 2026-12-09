@@ -2,6 +2,10 @@
 
 Cập nhật 16/10/2026. Nguồn: cổng developer.misa.vn (đọc khi đăng nhập tài khoản LPM), doc.meinvoice.vn, helpact.misa.vn, trang MISA và báo pháp luật. Mục "Chưa xác minh" phải được kiểm chứng trước khi viết code. Không ghi Client ID, Client Secret, access_code, mật khẩu vào file này hay nhật ký.
 
+## 0. Quyết định mới nhất (27/10/2026)
+
+Chủ Quán chốt: **chưa tích hợp phát hành hóa đơn điện tử với MISA**; chỉ làm **báo cáo tờ khai (sổ doanh thu và số liệu kê khai)** từ dữ liệu bill của Quán Nhỏ. Lý do: mới 3–4 quán chạy thật (KAY, Mộc Sâm, Bò Đen sắp tới), chưa quán nào bắt buộc; ngưỡng bắt buộc có thể nâng lên 3 tỷ; MISA không có API mTax, eShop không hỗ trợ tài liệu; chi phí gói và điều kiện đối tác chưa hợp quy mô. Mở lại khi có quán thật vượt hoặc sát 1 tỷ một năm, hoặc có khoảng 3 quán chờ. Phần nền tảng hóa đơn đã viết được gỡ khỏi màn hình (xem `tinh-nang.md`).
+
 ## 1. Kết luận
 
 - Khách hàng chủ yếu là **hộ kinh doanh**, nên ưu tiên theo thứ tự: (1) hóa đơn điện tử từ máy tính tiền qua meInvoice, (2) sổ doanh thu/bảng kê tự xuất từ POS, (3) đẩy sang MISA eShop/mTax nếu MISA xác nhận có API, (4) AMIS Kế toán DN cho khách là doanh nghiệp.
@@ -48,6 +52,25 @@ Quy tắc đáng chú ý:
 - **Bắt buộc xử lý tuần tự theo từng ký hiệu:** gửi, nhận kết quả, lưu lại rồi mới gửi tiếp. Gặp `InvoiceDuplicated` hoặc `InvoiceNumberNotCotinuous` thì thử lại.
 - Thuế trên hóa đơn: `VATRate` -1 không chịu thuế, -3 không kê khai nộp thuế, 0/5/8/10. Các trường thuế chỉ bắt buộc với hóa đơn GTGT (suy ra: hóa đơn bán hàng của hộ kinh doanh có thể không cần tách thuế, **chưa xác nhận**).
 - Giới hạn: 30 hóa đơn mỗi lần (luồng đám mây), khuyến nghị 30 mỗi lô (luồng nháp), 400 dòng mỗi hóa đơn. Không thấy tài liệu nói về giới hạn số lần gọi, thời gian chờ, môi trường thử.
+
+### Trả lời chính thức của MISA (tệp `Tra_loi_tich_hop_MISA_meInvoice.pdf`, nhận 27/10/2026)
+
+Nguồn là văn bản MISA gửi, nhưng một số điểm chính MISA cũng ghi "cần xác nhận". Đầu mối hồ sơ: **Vi Na (nhân viên kinh doanh MISA)**.
+
+- **Luồng:** hóa đơn máy tính tiền dùng luồng tự phát hành gửi thẳng cơ quan thuế, endpoint `code/itg/invoice-calculating/invoiceandpublish`, truyền `IsInvoiceCalculatingMachine = true`. Cấp mã tự động, không ai bấm trên web. Endpoint này **không có trong tài liệu cổng developer**, phải xin tài liệu riêng.
+- **Chữ ký số:** NĐ 254/2026 không bắt buộc chữ ký số người bán cho hóa đơn máy tính tiền. Vẫn cần để ký tờ khai đăng ký (mẫu 01/ĐKTĐ-HĐĐT) và nộp tờ khai thuế. MISA eSign cho hộ kinh doanh: loại 1 mỗi lần ký xác thực, 1 năm 1.050.000 đ; loại 2 ký không xác thực, 1 năm 4.400.000 đ.
+- **Hóa đơn bán hàng của hộ kinh doanh:** mẫu số 2, ký hiệu `2C26MXX`, **không tách thuế**, chỉ ghi đơn giá, thành tiền (đã gồm thuế), tổng tiền. **Hai ký tự cuối tự chọn** (không có nhu cầu thì `YY`), phải tạo trước trong mẫu hóa đơn trên meInvoice rồi truyền đúng vào `InvSeries`.
+- **Xác thực:** chỉ có cách gửi mã số thuế, tên đăng nhập, mật khẩu. Token sống 15 ngày, gia hạn bằng `refreshtoken`. **Kết nối API bắt buộc dùng tài khoản admin của quán, tài khoản phụ không dùng được.** MISA gợi ý: chỉ dùng mật khẩu để lấy token lần đầu, lưu token mã hóa, chạy bằng refresh token, không lưu mật khẩu.
+- **Nhiều quán:** một `ClientID` dùng được cho nhiều quán, mỗi request gửi kèm mã số thuế; chưa rõ giới hạn số quán.
+- **Hủy, thay thế:** từ 01/7/2026 (NĐ 254) **không còn thủ tục hủy hóa đơn**. Hóa đơn máy tính tiền sai phải lập **hóa đơn thay thế**, không lập điều chỉnh: gọi lại `invoiceandpublish` với `ReferenceType = 1` và thông tin hóa đơn gốc (`OrgInvoiceType`, `OrgInvTemplateNo`, `OrgInvSeries`, `OrgInvNo`, `OrgInvDate`). API hủy không còn dùng được.
+- **Môi trường thử:** không có đường dẫn thử riêng. MISA cấp **tài khoản sandbox gửi qua email khách**, dùng gọi vào đường dẫn chính `api.meinvoice.vn/api/v3` với `ClientID` hiện có. Hóa đơn sandbox vẫn gửi cơ quan thuế để kiểm tra luồng nhưng không phải hóa đơn thật. Không dùng tài khoản thật để thử vì trừ vào gói.
+- **Giới hạn:** tối đa 50 hóa đơn mỗi request (tài liệu cổng ghi 30, dùng 30 cho an toàn). Giới hạn số lần gọi và thời gian chờ không công bố. Lỗi `InvoiceNumberNotCotinuous`: không tự truyền số hóa đơn, gửi tuần tự theo quán và ký hiệu, khi lỗi hoặc quá thời gian thì **tra trạng thái theo `RefID` trước**, chưa có mới gửi lại với cùng `RefID`. Luôn kiểm cả mã lỗi ngoài và trong `Data`.
+- **Bị từ chối cấp mã:** tra trạng thái hóa đơn máy tính tiền theo `RefID`, `SendTaxStatus`: 0 chờ cấp mã, 1 gửi lỗi, 2 đã cấp mã, 3 từ chối, 4 gửi lỗi; lý do ở `MessageCode`. Hóa đơn bị từ chối chưa có giá trị, phải sửa dữ liệu và lập lại. Nên quét định kỳ các trạng thái 0, 1, 3, 4 để cảnh báo quán.
+- **Phí:** hỗ trợ tích hợp **8.000.000 đ cho mỗi hộ kinh doanh**, miễn nếu mua gói từ 200.000 hóa đơn. Gói hóa đơn máy tính tiền tính theo số hóa đơn (đã gồm phí khởi tạo 500.000 đ/đơn vị): 100.000 hóa đơn 6.500.000 đ; 200.000 hóa đơn 11.700.000 đ; 300.000 hóa đơn 13.200.000 đ; 500.000 hóa đơn 15.750.000 đ; 1.000.000 hóa đơn 25.800.000 đ.
+- **Đối tác giới thiệu:** hoa hồng 20% khách mới, 10% khách gia hạn; duy trì hợp tác cần tối thiểu 3 khách mỗi tháng; thỏa thuận bằng hợp đồng khi triển khai.
+- **Gói đã mua:** gắn với mã số thuế hoặc CCCD của hộ, giữ nguyên thì dùng tiếp được khi chuyển sang phát hành qua phần mềm của LPM.
+- **Dưới 1 tỷ:** được đăng ký tự nguyện, gói và giá không khác.
+- **Báo cáo thuế:** **mTax không có API cho bên thứ ba. MISA eShop có API trong phần mềm nhưng khách tự thi công, MISA không hỗ trợ tài liệu hay kỹ thuật.** Hướng đẩy doanh thu sang MISA để lập tờ khai 01/CNKD coi như đóng; Quán Nhỏ tự xuất sổ doanh thu và bảng kê.
 
 ## 4. AMIS Kế toán DN (đã đọc, để sau)
 

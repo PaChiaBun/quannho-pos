@@ -26,8 +26,6 @@ Kế hoạch và nhật ký: `.docs/ke-hoach-ban-tinh-gio.md`. Bi da, karaoke, s
 
 Đợt 7. `ban_goi_gio` (bàn, `so_phut` 15–720, `gia`, `thu_tu`; tối đa 6 / bàn, không trùng số phút): ghi qua `ban_goi_gio_luu_v1(quán, mảng bàn, gói jsonb)` — Chủ quán / Quản lý. `ban_sessions.goi_phut`, `goi_gia`: gói của ĐOẠN đang tính, chép giá lúc chọn; trigger `qn_tinh_gio_goi_khoa` giữ nguyên khi app (anon / authenticated) ghi thẳng. `ban_chon_goi_gio_v1(quán, phiên, mã gói | null)`: chọn lần đầu cần quyền thu tiền, đổi / bỏ cần Chủ quán / Quản lý. Tiền: `qn_tinh_gio_tinh_tien_v3(…, gói phút, gói giá)` — số phút tính = max(làm tròn, gói); tiền = giá gói + ceil(Σ giá từng phút sau gói / 60 / 1000) × 1000; `v2` thành vỏ gọi v3 không gói. `qn_tinh_gio_ghi_dong_v1` đọc gói của phiên, tên dòng "chơi … · gói 2 giờ 100.000 đ + …". `ban_chuyen_ban_tinh_gio_v1`: chuyển bàn → bàn mới `goi_phut` = phần còn, `goi_gia` = 0; gộp bàn → bỏ gói ở phiên nguồn (đã chốt). Test `supabase/tests/goi_gio_test.sql`; áp / hoàn tác `db-fix/goi_gio_ap_dung.sh`.
 
-
-
 ## Tiền cọc = ví khách (migration `20261128_tien_coc_vi_khach.sql`, ĐÃ ÁP production 28/11; kế hoạch `.docs/ke-hoach-tien-coc.md`)
 
 Đợt 4 của `.docs/lo-trinh-tinh-gio.md`. `ban_dat_truoc.customer_id`, `coc_trang_thai` (`da_thu` đang trong ví chờ trừ | `da_tru` | `trong_vi` | `quan_giu` | `da_hoan`), `coc_quy`, `coc_finance_id`, `coc_settlement_id`, `coc_khoa`; `payment_settlements.vi_da_tru`. Nhận cọc `ban_dat_truoc_nhan_coc_v1` = cộng `customers.real_balance` (không bonus) + `balance_transactions` `topup_real` + `finance_records` income đúng quỹ; xử lý cọc `ban_dat_truoc_xu_ly_coc_v1` (hoàn = phiếu chi, cần Quản lý). Thanh toán bàn `settle_ban_session_v6` gọi nguyên v5 rồi trừ ví (`spend_real`), giảm phiếu thu lúc thanh toán đúng phần ví và ghi phần ví quỹ `wallet` (Thu Chi không tính) → cọc không đếm hai lần; v5 gọi thẳng khi phiên có cọc → `COC_CAN_CAP_NHAT_APP`. App: `BanRepository.settleBanSession` gọi v6, máy chủ chưa có v6 thì về v5 (chưa ghi gì); màn Thu tiền đọc cọc bằng `DatTruocRepository.docCocCuaPhien` (chép `qn_coc_cua_phien_v1`), số trả bằng ví `tienTraBangVi` (chép v6). Test `supabase/tests/tien_coc_vi_khach_test.sql`, `test/modules/tinh_gio/tien_coc_test.dart`; áp / hoàn tác `db-fix/tien_coc_vi_khach_ap_dung.sh`.
@@ -450,10 +448,13 @@ finance_records (
   amount        numeric,
   category_id   uuid → finance_categories.id,
   description   text,
-  reference_id  uuid,             -- order_id / purchase_id nếu auto
-  is_auto       boolean,          -- true = tự động từ POS/Kho
+  reference_id  uuid,             -- order_id / purchase_id / payroll_periods.id nếu auto
+  is_auto       boolean,          -- true = tự động từ POS/Kho/Lương
   recorded_at   timestamptz
 )
+-- Chi lương (20261106_chi_luong_vao_thu_chi_v1): kỳ lương chuyển 'paid' → trigger payroll_paid_to_finance_v1
+-- (máy chủ) ghi phiếu chi tách quỹ: payment_method 'cash' → cash, 'transfer'/'bank' → bank; danh mục "Lương nhân viên".
+-- App KHÔNG tự ghi phiếu is_auto (guard_finance_auto_insert_v1 chặn).
 ```
 
 ### TẦNG 9: Kho Hàng
@@ -831,3 +832,13 @@ Một quán một chủ: `stores.owner_user_id`, thiếu thì thành viên `is_o
 ## Trang quản trị: nhịp app và nguồn khách (migration `20261107_admin_nhip_app_v1.sql`, ĐÃ ÁP 05/11)
 
 `app_device_days (day, store_id, device_id, platform, app_version, build, last_seen)`: mỗi máy mỗi ngày mỗi quán 1 dòng, khoá RLS, không ai đọc thẳng; ghi qua `app_heartbeat_v1`, đọc qua `admin_app_health_v1` (chỉ `qn_admin`). `stores.signup_source`: friend / facebook / google / sales / other, chủ quán ghi 1 lần qua `store_signup_source_set_v1`.
+
+## Cấu hình module của quán (`app_settings.key = 'module_config_v2'`)
+
+Mỗi quán một dòng, giá trị là mảng JSON mã module đang bật theo thứ tự hiển thị. Ba chốt ở máy chủ:
+
+- **Gieo khi tạo quán** (`20261121_gieo_module_khi_tao_quan.sql`, ĐÃ ÁP 21/11): trigger `qn_stores_seed_module_config` sau mỗi INSERT vào `stores` thêm dòng mặc định `["pos","report","finance","kho"]` (đã có thì bỏ qua; lỗi gieo không làm hỏng việc tạo quán). App vẫn gieo lại cùng giá trị cùng danh mục Thu Chi và vai trò (`StoreAuthService.seedDefaults`); máy chủ CHỈ gieo module vì hai thứ kia app gieo bằng INSERT, gieo thêm sẽ trùng.
+- **Chỉ Chủ quán được sửa** (`20261022_khoa_module_config_chi_chu_quan.sql`).
+- **Không bỏ từ 2 module trong một lần ghi, không xoá dòng** (`20261111_chan_xoa_hang_loat_module.sql`).
+
+App không bao giờ ghi khi đọc không thấy dòng (`ModuleRepository.load/activate/deactivate/updatePositions`), nên quán thiếu dòng này sẽ không bật/tắt được module. Test: `supabase/tests/gieo_module_khi_tao_quan_test.sql`; áp / hoàn tác: `db-fix/gieo_module_ap_dung.sh`.

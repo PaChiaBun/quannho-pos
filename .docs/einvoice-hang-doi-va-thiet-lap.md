@@ -3,6 +3,20 @@
 Trạng thái: **bản thiết kế để Chủ quán duyệt, chưa viết mã**. Quyết định đã chốt (17/10/2026): dùng **cách A** (phát hành thẳng qua cổng meInvoice, MISA ký số); LPM hỗ trợ chủ quán thiết lập toàn diện; MISA bán chữ ký số và gói hóa đơn.
 Liên quan: `tich-hop-misa.md`, `einvoice-ap-migration-checklist.md`, migration `20261016_einvoice_foundation_v1.sql`.
 
+## 0. Điều chỉnh sau khi MISA trả lời (27/10/2026) — đọc mục này trước
+
+Các điểm dưới đây **thay thế** nội dung cũ ở những mục sau nếu mâu thuẫn. Chi tiết gốc ở `tich-hop-misa.md`, mục "Trả lời chính thức của MISA".
+
+1. **Không dùng tài khoản phụ.** Kết nối bắt buộc bằng tài khoản **admin** của quán. Mật khẩu chỉ nhập một lần để lấy token đầu tiên, **không lưu mật khẩu**; lưu token và token gia hạn đã mã hóa. Hệ quả: chương trình chạy ngầm phải **gia hạn token chủ động** (token sống 15 ngày, nên gia hạn sớm, ví dụ mỗi 7 ngày). Để lỡ hạn thì phải xin chủ quán nhập lại mật khẩu. Cách gia hạn khi token chưa hết hạn cần thử trên tài khoản sandbox.
+2. **Endpoint phát hành:** `code/itg/invoice-calculating/invoiceandpublish` với `IsInvoiceCalculatingMachine = true`, thay cho `/invoice/publishing` trong tài liệu cổng. Phải xin tài liệu riêng trước khi viết mã.
+3. **Không còn hủy hóa đơn.** Bill hoàn hoặc sai sau khi đã phát hành thì lập **hóa đơn thay thế** (`ReferenceType = 1` cùng thông tin hóa đơn gốc). Trạng thái `cancelled` trong bảng hóa đơn đổi thành `replaced`; báo cáo đổi nhãn "Đã hủy" thành "Đã thay thế". Cách xử lý bill **hoàn toàn bộ** sau khi đã xuất hóa đơn cần hỏi thêm.
+4. **Hóa đơn bán hàng không tách thuế.** Mẫu số 2, ký hiệu `2C26MXX`, hai ký tự cuối tự chọn (có thể dùng `QN`), chỉ gửi đơn giá, thành tiền đã gồm thuế, tổng tiền. **Không cần nhóm thuế theo món** cho việc phát hành hóa đơn của hộ kinh doanh. Nhóm thuế chỉ còn cần cho sổ doanh thu và bảng kê.
+5. **Tra trạng thái theo `RefID`** trước khi gửi lại sau lỗi hay quá thời gian. Ánh xạ trạng thái cơ quan thuế: 0 chờ cấp mã (`pending_code`), 2 đã cấp mã (`issued`), 3 từ chối (`rejected`), 1 và 4 gửi lỗi (`failed`). Quét định kỳ các trạng thái 0, 1, 3, 4 để cảnh báo quán.
+6. **Một yêu cầu tối đa 30 hóa đơn** (dùng mức thấp của hai con số 30 và 50). Giữ nguyên gửi tuần tự theo quán và ký hiệu.
+7. **Thử nghiệm:** xin tài khoản sandbox qua email, gọi vào đường dẫn chính `api.meinvoice.vn/api/v3`. Không bao giờ thử bằng tài khoản thật của quán.
+8. **Chi phí cho chủ quán** cần nói rõ trong trợ lý thiết lập: gói hóa đơn nhỏ nhất 6.500.000 đ (100.000 hóa đơn), chữ ký số từ 1.050.000 đ cho một năm, phí hỗ trợ tích hợp 8.000.000 đ (miễn nếu mua gói từ 200.000 hóa đơn). Với quán dưới 1 tỷ chưa bắt buộc nên cần cân nhắc.
+9. **Hồ sơ chủ quán** gửi qua nhân viên kinh doanh MISA (Vi Na). Nguyên tắc bảo vệ CCCD ở mục 6 giữ nguyên.
+
 ## 1. Nguyên tắc
 
 1. Thanh toán và phát hành hóa đơn là **hai việc tách rời**. Phát hành lỗi, mất mạng hoặc MISA ngừng chạy không được làm chậm hay hủy thanh toán.
