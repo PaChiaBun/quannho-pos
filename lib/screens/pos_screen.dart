@@ -1555,7 +1555,8 @@ class _PosScreenState extends ConsumerState<PosScreen>
     }
 
     final cachedIds = _takeawayTablesCache[storeId];
-    final ids = cachedIds != null && cachedIds.isNotEmpty
+    final usedCache = cachedIds != null && cachedIds.isNotEmpty;
+    var ids = usedCache
         ? List<String>.from(cachedIds)
         : [
             for (final t in await sb
@@ -1566,7 +1567,7 @@ class _PosScreenState extends ConsumerState<PosScreen>
               t['id'] as String,
           ];
     if (ids.isNotEmpty) _takeawayTablesCache[storeId] = List<String>.from(ids);
-    final busy = <String>{
+    var busy = <String>{
       if (ids.isNotEmpty)
         for (final r in await sb
             .from('ban_sessions')
@@ -1576,6 +1577,31 @@ class _PosScreenState extends ConsumerState<PosScreen>
           r['table_id'] as String,
     };
     String? tableId = ids.where((id) => !busy.contains(id)).firstOrNull;
+    // Nhiều máy POS cùng bán mang đi: nếu mọi bàn trong cache đều bận, làm mới danh sách bàn 1 lần
+    // từ DB để tái dùng bàn rảnh do máy khác tạo (tránh phình bàn ẩn), trước khi tạo thêm bàn mới.
+    if (tableId == null && usedCache) {
+      final freshIds = [
+        for (final t in await sb
+            .from('ban_dining_tables')
+            .select('id')
+            .eq('store_id', storeId)
+            .eq('zone_id', zoneId))
+          t['id'] as String,
+      ];
+      _takeawayTablesCache[storeId] = List<String>.from(freshIds);
+      final extraIds = freshIds.where((id) => !ids.contains(id)).toList();
+      if (extraIds.isNotEmpty) {
+        final extraBusy = <String>{
+          for (final r in await sb
+              .from('ban_sessions')
+              .select('table_id')
+              .inFilter('table_id', extraIds)
+              .eq('status', 'open'))
+            r['table_id'] as String,
+        };
+        tableId = extraIds.where((id) => !extraBusy.contains(id)).firstOrNull;
+      }
+    }
     for (var attempt = 0; ; attempt++) {
       if (tableId == null) {
         tableId = uuid.v4();

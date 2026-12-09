@@ -6250,7 +6250,6 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
           HapticFeedback.heavyImpact();
           if (mounted) {
             final roundNum = (rpcRes['round'] as num?)?.toInt();
-            final sentQty = unsent.fold<int>(0, (s, i) => s + i.quantity.toInt());
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Row(
@@ -6259,7 +6258,7 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Đã gửi bếp${roundNum != null ? ' đợt $roundNum' : ''}: ${widget.table.label} ($sentQty món)',
+                        'Đã gửi bếp${roundNum != null ? ' Đợt $roundNum' : ''} — ${unsent.length} món',
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w700,
                         ),

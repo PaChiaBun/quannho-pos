@@ -142,14 +142,15 @@ void main() {
       expect(src, contains('void _navigateTo(String? route) {\n    if (route == null || !mounted) return;'));
     });
 
-    test('pos_screen: fly animation chặn unmounted & cache bàn Mang đi tự phục hồi khi FK 23503', () {
+    test('pos_screen: fly animation chặn unmounted & cache bàn Mang đi làm mới khi bận / tự phục hồi khi FK 23503', () {
       final src = File('lib/screens/pos_screen.dart').readAsStringSync();
       expect(src, contains('onComplete: () {\n        if (!mounted) return;\n        setState(() {'));
       expect(src, contains('_takeawayTablesCache'));
+      expect(src, contains('if (tableId == null && usedCache)'));
       expect(src, contains("if (e.code == '23503')"));
     });
 
-    test('ban_screen: bật spinner ngay, ghép pending không refetch thừa, rung & báo ngay sau RPC', () {
+    test('ban_screen: bật spinner ngay, ghép pending không refetch thừa, báo số dòng món không bị 0 với món lẻ', () {
       final src = File('lib/screens/ban_screen.dart').readAsStringSync();
       final idxStart = src.indexOf('Future<void> _sendToKitchen(');
       final idxImpl = src.indexOf('Future<void> _sendToKitchenImpl(');
@@ -164,6 +165,13 @@ void main() {
         sendBody.indexOf('_isSendingToKitchen = true;'),
         lessThan(sendBody.indexOf('_awaitPendingAdds')),
       );
+      expect(src, contains("Đã gửi bếp\${roundNum != null ? ' Đợt \$roundNum' : ''} — \${unsent.length} món"));
+    });
+
+    test('kitchen_repository: tự tải bù khi Realtime rớt hoặc nối lại sau rớt', () {
+      final src = File('lib/core/repositories/kitchen_repository.dart').readAsStringSync();
+      expect(src, contains('var hadRealtimeDrop = false;'));
+      expect(src, contains('if (hadRealtimeDrop) {\n                hadRealtimeDrop = false;\n                refreshSoon(storeId);'));
     });
   });
 }

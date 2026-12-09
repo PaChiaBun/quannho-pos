@@ -311,6 +311,7 @@ class KitchenRepository {
 
         // Realtime subscription + thích ứng chu kỳ poll dự phòng khi WebSocket rớt (tránh trễ tới 10s)
         var pollSeconds = 10;
+        var hadRealtimeDrop = false;
         void scheduleFallbackPoll(int seconds) {
           if (isCancelled) return;
           if (fallbackTimer != null && pollSeconds == seconds) return;
@@ -357,9 +358,21 @@ class KitchenRepository {
             if (nextSeconds != null) {
               scheduleFallbackPoll(nextSeconds);
             }
+            if (status == RealtimeSubscribeStatus.subscribed) {
+              if (hadRealtimeDrop) {
+                hadRealtimeDrop = false;
+                refreshSoon(storeId);
+              }
+            } else if (status == RealtimeSubscribeStatus.channelError ||
+                status == RealtimeSubscribeStatus.timedOut ||
+                status == RealtimeSubscribeStatus.closed) {
+              hadRealtimeDrop = true;
+              refreshSoon(storeId);
+            }
           });
         } catch (e) {
           debugPrint('[KitchenRepo] Realtime sub error: $e');
+          hadRealtimeDrop = true;
           scheduleFallbackPoll(4);
         }
 
