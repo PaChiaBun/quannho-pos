@@ -134,6 +134,17 @@ String? newDoneTicketLabel(KitchenTicketModel t, Set<String> known, int sinceMs)
   return known.add(t.id) ? (t.tableLabel ?? 'Phiếu bếp') : null;
 }
 
+/// Chu kỳ poll dự phòng (giây) cho màn Bếp theo trạng thái kênh Realtime:
+/// - Realtime ổn định (`subscribed`): 10s để tiết kiệm tải.
+/// - Realtime rớt (`channelError` / `timedOut` / `closed`): hạ xuống 4s để bếp nhận phiếu nhanh.
+int? kitchenFallbackPollSeconds(RealtimeSubscribeStatus status) =>
+    switch (status) {
+      RealtimeSubscribeStatus.subscribed => 10,
+      RealtimeSubscribeStatus.channelError ||
+      RealtimeSubscribeStatus.timedOut ||
+      RealtimeSubscribeStatus.closed => 4,
+    };
+
 class TicketWithItems {
   final KitchenTicketModel ticket;
   final List<KitchenTicketItemModel> items;
@@ -298,7 +309,18 @@ class KitchenRepository {
         await refresh(storeId);
         if (isCancelled || ctrl.isClosed) return;
 
-        // Realtime subscription
+        // Realtime subscription + thích ứng chu kỳ poll dự phòng khi WebSocket rớt (tránh trễ tới 10s)
+        var pollSeconds = 10;
+        void scheduleFallbackPoll(int seconds) {
+          if (isCancelled) return;
+          if (fallbackTimer != null && pollSeconds == seconds) return;
+          pollSeconds = seconds;
+          fallbackTimer?.cancel();
+          fallbackTimer = Timer.periodic(Duration(seconds: seconds), (_) {
+            if (!isCancelled) refresh(storeId);
+          });
+        }
+
         try {
           channel = _sb
               .channel('kitchen_$storeId')
@@ -329,15 +351,20 @@ class KitchenRepository {
                 if (!isCancelled) refreshSoon(storeId);
               },
               );
-          channel!.subscribe();
+          channel!.subscribe((status, [error]) {
+            if (isCancelled) return;
+            final nextSeconds = kitchenFallbackPollSeconds(status);
+            if (nextSeconds != null) {
+              scheduleFallbackPoll(nextSeconds);
+            }
+          });
         } catch (e) {
           debugPrint('[KitchenRepo] Realtime sub error: $e');
+          scheduleFallbackPoll(4);
         }
 
-        // Fallback polling (10s thay vì 5s để giảm tải server và tránh nghẽn socket)
-        fallbackTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-          if (!isCancelled) refresh(storeId);
-        });
+        // Fallback polling mặc định 10s khi Realtime khỏe; tự hạ xuống 4s nếu WebSocket rớt.
+        scheduleFallbackPoll(pollSeconds);
       } catch (e) {
         debugPrint('[KitchenRepo] start error: $e');
         if (!ctrl.isClosed) ctrl.add([]);

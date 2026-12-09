@@ -168,9 +168,10 @@ class BanSessionModel {
 class PendingItemAdd {
   final String sessionId;
   final List<Map<String, dynamic>> rows;
+  final String? storeId;
   String? error;
   Future<void> done = Future.value();
-  PendingItemAdd({required this.sessionId, required this.rows});
+  PendingItemAdd({required this.sessionId, required this.rows, this.storeId});
 
   double get quantity =>
       rows.fold(0.0, (s, r) => s + (r['quantity'] as num).toDouble());
@@ -183,6 +184,26 @@ class PendingAddsFailed implements Exception {
   PendingAddsFailed(this.cause);
   @override
   String toString() => 'Món chưa lưu được lên máy chủ: $cause';
+}
+
+/// Ghép các dòng vừa lưu nền xong vào danh sách món hiện có của phiên (chống trùng theo `id`),
+/// giúp bấm Gửi bếp ngay sau khi Thêm món không phải chờ thêm 1 chuyến đọc `fetchActiveSessionItems`.
+List<BanSessionItemModel> mergeSavedPendingItems(
+  List<BanSessionItemModel> current,
+  List<PendingItemAdd> savedBatches,
+) {
+  if (savedBatches.isEmpty) return current;
+  final existingIds = {for (final item in current) item.id};
+  final merged = List<BanSessionItemModel>.from(current);
+  for (final batch in savedBatches) {
+    for (final row in batch.rows) {
+      final id = row['id'] as String?;
+      if (id == null || existingIds.contains(id)) continue;
+      existingIds.add(id);
+      merged.add(BanSessionItemModel.fromMap(row));
+    }
+  }
+  return merged;
 }
 
 /// Gộp các dòng cùng món / giá / ghi chú / tuỳ chọn trong CÙNG một lần bấm Thêm.
@@ -860,9 +881,11 @@ class BanRepository {
     required String sessionId,
     required List<Map<String, dynamic>> items,
     String? addedBy,
+    String? storeId,
   }) {
     final batch = PendingItemAdd(
       sessionId: sessionId,
+      storeId: storeId,
       rows: [
         for (final it in mergeSameLines(items))
           {
@@ -906,10 +929,16 @@ class BanRepository {
     b.error = null;
     _setPending(b.sessionId, [...pendingFor(b.sessionId)]);
     b.done = () async {
-      final storeId = await _storeId();
+      final storeId = (b.storeId != null && b.storeId!.isNotEmpty)
+          ? b.storeId
+          : await _storeId();
       Object? lastErr;
       for (var attempt = 0; attempt < 3; attempt++) {
-        if (attempt > 0) await Future.delayed(Duration(seconds: attempt * 2));
+        if (attempt > 0) {
+          await Future.delayed(
+            Duration(milliseconds: attempt == 1 ? 600 : 1500),
+          );
+        }
         try {
           if (storeId == null) throw Exception('Chưa chọn quán');
           await _sb
@@ -919,7 +948,7 @@ class BanRepository {
                 onConflict: 'id',
                 ignoreDuplicates: true,
               )
-              .timeout(const Duration(seconds: 10));
+              .timeout(const Duration(seconds: 8));
           _setPending(b.sessionId, pendingFor(b.sessionId).where((x) => x != b).toList());
           return;
         } catch (e) {

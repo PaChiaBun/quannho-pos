@@ -2317,7 +2317,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   }
 
   void _navigateTo(String? route) {
-    if (route == null) return;
+    if (route == null || !mounted) return;
 
     // ── CLOCK-IN GUARD CHO NHÂN VIÊN ──
     final session = ref.read(sessionProvider);

@@ -3808,11 +3808,13 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
 
   /// Chờ món lưu nền xong trước khi gửi bếp / thanh toán / chuyển / gộp / huỷ bàn.
   /// false = còn món chưa lưu được (đã báo người dùng), không làm tiếp.
-  Future<bool> _awaitPendingAdds() async {
+  Future<bool> _awaitPendingAdds({bool invalidateAfter = true}) async {
     if (BanRepository.pendingFor(widget.session.id).isEmpty) return true;
     try {
       await _banRepo.waitPendingAdds(widget.session.id);
-      ref.invalidate(sessionItemsProvider(widget.session.id));
+      if (invalidateAfter && mounted) {
+        ref.invalidate(sessionItemsProvider(widget.session.id));
+      }
       return true;
     } catch (e) {
       if (mounted) {
@@ -6051,30 +6053,6 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
     // Lấy kho provider ngay lúc bấm: bảng bàn đóng giữa chừng thì `ref` ném lỗi và món không tới bếp
     // (KAY 16/11, bàn C 2). Đã bấm Gửi bếp thì phải gửi xong dù bảng đã đóng.
     final container = ProviderScope.containerOf(context, listen: false);
-    // Món vừa thêm còn đang lưu nền: chờ lưu xong rồi lấy danh sách mới nhất để gửi đủ món.
-    if (BanRepository.pendingFor(widget.session.id).isNotEmpty) {
-      if (!await _awaitPendingAdds()) return;
-      final fresh = await _banRepo.fetchActiveSessionItems(widget.session.id);
-      if (fresh == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-              content: Text('Mất kết nối, chưa gửi bếp được. Thử lại.'),
-              backgroundColor: Colors.red,
-              behavior: SnackBarBehavior.floating));
-        }
-        return;
-      }
-      items = fresh;
-    }
-    final unsentNow = items.where((i) => i.kitchenStatus == 'chua_gui').toList();
-    AppLogger.action(
-      'send_kitchen_click',
-      'Bấm Gửi bếp',
-      table: widget.table.label,
-      sessionId: widget.session.id,
-      lines: unsentNow.length,
-      extra: {'qty': unsentNow.fold<double>(0, (s, i) => s + i.quantity).toInt()},
-    );
     if (!_sendKitchenLock.tryAcquire(
       DateTime.now(),
       onStale: (heldFor) => AppLogger.action(
@@ -6097,15 +6075,35 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
       return;
     }
     final stopwatch = Stopwatch()..start();
+    // Bật trạng thái đang gửi NGAY lúc bấm (kể cả khi còn món đang lưu nền) để nút phản hồi tức thì.
     if (mounted) {
       setState(() {
         _isSendingToKitchen = true;
       });
     }
+    var unsentNow = items.where((i) => i.kitchenStatus == 'chua_gui').toList();
     try {
+      // Món vừa thêm còn đang lưu nền: chờ lưu xong rồi ghép thẳng các dòng đã lưu (không tốn thêm
+      // 1 chuyến mạng fetchActiveSessionItems thừa).
+      final pendingSnapshot = BanRepository.pendingFor(widget.session.id);
+      if (pendingSnapshot.isNotEmpty) {
+        if (!await _awaitPendingAdds(invalidateAfter: false)) return;
+        items = mergeSavedPendingItems(items, pendingSnapshot);
+        unsentNow = items.where((i) => i.kitchenStatus == 'chua_gui').toList();
+      }
+      if (unsentNow.isEmpty) return;
+      AppLogger.action(
+        'send_kitchen_click',
+        'Bấm Gửi bếp',
+        table: widget.table.label,
+        sessionId: widget.session.id,
+        lines: unsentNow.length,
+        extra: {'qty': unsentNow.fold<double>(0, (s, i) => s + i.quantity).toInt()},
+      );
       final List<BanSessionItemModel> updatedItems = [];
       final savedReps = <String>{};
-      // Lưu ghi chú người dùng đã gõ vào database trước khi gửi (chống race condition).
+      final noteUpdates = <Future<void>>[];
+      // Lưu ghi chú người dùng đã gõ vào database song song trước khi gửi (chống race condition).
       // Chỉ ghi các ô đã sửa trên máy này; món gộp dùng ô của dòng đại diện.
       for (final item in items) {
         if (item.kitchenStatus == 'chua_gui') {
@@ -6115,10 +6113,12 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
             final newNote = ctrl.text.trim();
             final oldNote = item.note?.trim() ?? '';
             if (newNote != oldNote) {
-              await Supabase.instance.client
-                  .from('ban_session_items')
-                  .update({'note': newNote.isEmpty ? null : newNote})
-                  .eq('id', item.id);
+              noteUpdates.add(
+                Supabase.instance.client
+                    .from('ban_session_items')
+                    .update({'note': newNote.isEmpty ? null : newNote})
+                    .eq('id', item.id),
+              );
               savedReps.add(rep);
               updatedItems.add(
                 item.copyWith(
@@ -6131,6 +6131,9 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
           }
         }
         updatedItems.add(item);
+      }
+      if (noteUpdates.isNotEmpty) {
+        await Future.wait(noteUpdates);
       }
       _dirtyNoteIds.removeAll(savedReps);
       await _sendToKitchenImpl(updatedItems, container).timeout(
@@ -6200,17 +6203,22 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
     final unsent = items.where((i) => i.kitchenStatus == 'chua_gui').toList();
     if (unsent.isEmpty) return;
 
-    // Lấy store_id — cần cho NOT NULL constraint
-    final storeInfo = await kitchenStep(
-      'lấy thông tin quán',
-      StoreAuthService.getStoreInfo(),
-      timeout: const Duration(seconds: 8),
-    );
-    final storeId = storeInfo['store_id'];
-    if (storeId == null) throw Exception('storeId null — chưa đăng nhập ?');
+    final session = container.read(sessionProvider);
+    // Ưu tiên lấy store_id có sẵn trong RAM (0ms); chỉ đọc storage nếu chưa có.
+    String? storeId = session?.storeId;
+    if (storeId == null || storeId.isEmpty) {
+      final storeInfo = await kitchenStep(
+        'lấy thông tin quán',
+        StoreAuthService.getStoreInfo(),
+        timeout: const Duration(seconds: 8),
+      );
+      storeId = storeInfo['store_id'];
+    }
+    if (storeId == null || storeId.isEmpty) {
+      throw Exception('storeId null — chưa đăng nhập ?');
+    }
 
     final unsentIds = unsent.map((i) => i.id).toList();
-    final session = container.read(sessionProvider);
 
     // ‼️ BƯỚC 1: Ưu tiên gọi RPC nguyên tử send_kitchen_ticket_v2 (Chống duplicate & độ trễ < 200ms)
     try {
@@ -6239,6 +6247,35 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
             'order',
             'Gui bep thanh cong qua RPC tai ${widget.zone.name} - ${widget.table.label}: $itemsSummary (round: ${rpcRes['round']})',
           );
+          HapticFeedback.heavyImpact();
+          if (mounted) {
+            final roundNum = (rpcRes['round'] as num?)?.toInt();
+            final sentQty = unsent.fold<int>(0, (s, i) => s + i.quantity.toInt());
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Row(
+                  children: [
+                    const Text('🔥', style: TextStyle(fontSize: 18)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Đã gửi bếp${roundNum != null ? ' đợt $roundNum' : ''}: ${widget.table.label} ($sentQty món)',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                backgroundColor: _kOrange,
+                behavior: SnackBarBehavior.floating,
+                duration: const Duration(seconds: 2),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            );
+          }
           return;
         }
       }
@@ -6413,6 +6450,7 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
         }
 
         final session = container.read(sessionProvider);
+        final storeInfo = await StoreAuthService.getStoreInfo();
         final billData = BillData(
           shopName: storeInfo['store_name'] ?? 'QUÁN NHỎ POS',
           shopAddress: storeInfo['address'] ?? '',
@@ -9933,6 +9971,7 @@ class _AddItemsSheetState extends ConsumerState<_AddItemsSheet> {
         sessionId: widget.sessionId,
         items: itemsList,
         addedBy: ref.read(sessionProvider)?.displayName,
+        storeId: ref.read(sessionProvider)?.storeId,
       );
       AppLogger.action(
         'add_items',

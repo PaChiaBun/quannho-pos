@@ -105,6 +105,7 @@ class PosScreen extends ConsumerStatefulWidget {
 
 /// Quán đã có khu/bàn hệ thống "Mang đi" trong lần chạy app này — khỏi hỏi lại máy chủ mỗi lần gửi bếp.
 final _takeawayReadyStores = <String>{};
+final _takeawayTablesCache = <String, List<String>>{};
 
 class _PosScreenState extends ConsumerState<PosScreen>
     with WidgetsBindingObserver {
@@ -1553,12 +1554,18 @@ class _PosScreenState extends ConsumerState<PosScreen>
       _takeawayReadyStores.add(storeId);
     }
 
-    final tables = await sb
-        .from('ban_dining_tables')
-        .select('id')
-        .eq('store_id', storeId)
-        .eq('zone_id', zoneId);
-    final ids = [for (final t in tables) t['id'] as String];
+    final cachedIds = _takeawayTablesCache[storeId];
+    final ids = cachedIds != null && cachedIds.isNotEmpty
+        ? List<String>.from(cachedIds)
+        : [
+            for (final t in await sb
+                .from('ban_dining_tables')
+                .select('id')
+                .eq('store_id', storeId)
+                .eq('zone_id', zoneId))
+              t['id'] as String,
+          ];
+    if (ids.isNotEmpty) _takeawayTablesCache[storeId] = List<String>.from(ids);
     final busy = <String>{
       if (ids.isNotEmpty)
         for (final r in await sb
@@ -1582,6 +1589,7 @@ class _PosScreenState extends ConsumerState<PosScreen>
           'shape': 'rect',
           'is_active': false,
         });
+        _takeawayTablesCache[storeId] = [...?_takeawayTablesCache[storeId], tableId];
       }
       final sessionId = uuid.v4();
       try {
@@ -1595,6 +1603,15 @@ class _PosScreenState extends ConsumerState<PosScreen>
         });
         return sessionId;
       } on PostgrestException catch (e) {
+        // Bàn trong cache bị xoá ngoài ý muốn (FK 23503) → xoá cache để tự tạo bàn mới.
+        if (e.code == '23503') {
+          _takeawayTablesCache.remove(storeId);
+          _takeawayReadyStores.remove(storeId);
+          if (attempt == 0) {
+            tableId = null;
+            continue;
+          }
+        }
         // Máy khác vừa mở phiên trên đúng bàn rảnh này → lấy bàn mới.
         if (e.code != '23505' || attempt > 0) rethrow;
         tableId = null;
@@ -1683,6 +1700,7 @@ class _PosScreenState extends ConsumerState<PosScreen>
       endOffset: _getCartOffset(),
       color: _kOrange,
       onComplete: () {
+        if (!mounted) return;
         setState(() {
           _cartPopTrigger++;
         });
