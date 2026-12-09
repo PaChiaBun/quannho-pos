@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../providers/finance_providers.dart';
+import '../repository/finance_repository.dart';
+import '../../../core/utils/app_logger.dart';
+import '../../../core/utils/money_formatter.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ADD TRANSACTION SHEET — Bottom sheet thêm thu/chi
@@ -40,7 +43,9 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   void initState() {
     super.initState();
     _type = widget.initialType;
-    _fundType = ref.read(selectedFundProvider);
+    // Đang xem "Tất cả" thì mặc định Tiền mặt — trước đây lưu nhầm quỹ 'all' (không thuộc quỹ nào).
+    final fund = ref.read(selectedFundProvider);
+    _fundType = fund == 'bank' ? 'bank' : 'cash';
   }
 
   @override
@@ -167,7 +172,11 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                     error: (_, __) => const SizedBox.shrink(),
                     data: (cats) => Wrap(
                       spacing: 8, runSpacing: 8,
-                      children: cats.map((c) {
+                      // Doanh thu bán hàng do máy tự ghi khi thanh toán — ghi tay sẽ trùng doanh thu.
+                      children: [...cats
+                          .where((c) => !(c.type == 'income' &&
+                              (c.isSystem || c.name == 'Doanh thu bán hàng')))
+                          .map((c) {
                         final isSelected = _selectedCategoryId == c.id;
                         return GestureDetector(
                           onTap: () => setState(
@@ -202,7 +211,13 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                             ),
                           ),
                         );
-                      }).toList(),
+                      }),
+                        ActionChip(
+                          avatar: const Icon(Icons.add_rounded, size: 16),
+                          label: const Text('Thêm'),
+                          onPressed: () => _addCategory(cats),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -264,7 +279,7 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
                                 strokeWidth: 2.5))
                           : Text(
                               amount > 0
-                                  ? '${_type == 'income' ? 'Ghi thu' : 'Ghi chi'} • ${_fmtMoney(amount.toInt())}đ'
+                                  ? '${_type == 'income' ? 'Ghi thu' : 'Ghi chi'} • ${fmtVnd(amount)}'
                                   : _type == 'income'
                                       ? 'Ghi thu'
                                       : 'Ghi chi',
@@ -290,6 +305,49 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
           fontWeight: FontWeight.w600,
           color: _kMuted));
 
+  Future<void> _addCategory(List<FinanceCategoryModel> cats) async {
+    var typed = '';
+    final name = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(_type == 'income' ? 'Danh mục thu mới' : 'Danh mục chi mới'),
+        content: TextField(
+          onChanged: (v) => typed = v,
+          autofocus: true,
+          maxLength: 40,
+          decoration: const InputDecoration(hintText: 'Ví dụ: Gas, Rác, Sửa chữa'),
+          onSubmitted: (v) => Navigator.pop(c, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Huỷ')),
+          FilledButton(onPressed: () => Navigator.pop(c, typed), child: const Text('Thêm')),
+        ],
+      ),
+    );
+    final type = _type;
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isEmpty || !mounted) return;
+    // Trùng tên (không phân biệt hoa thường) thì chọn danh mục có sẵn, không tạo thêm.
+    final same = cats.where((c) => c.name.trim().toLowerCase() == trimmed.toLowerCase());
+    if (same.isNotEmpty) {
+      setState(() => _selectedCategoryId = same.first.id);
+      return;
+    }
+    try {
+      final id = await ref.read(financeRepositoryProvider).createCategory(name: trimmed, type: type);
+      ref.invalidate(type == 'income' ? incomeCategoriesProvider : expenseCategoriesProvider);
+      if (mounted && _type == type) setState(() => _selectedCategoryId = id);
+    } catch (e, st) {
+      AppLogger.error('finance', 'Lỗi tạo danh mục thu chi: $e', e, st);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Chưa tạo được danh mục. Kiểm tra mạng hoặc nhờ Chủ quán thử lại.'),
+          backgroundColor: _kRed,
+        ));
+      }
+    }
+  }
+
   Future<void> _submit() async {
     final amount = double.tryParse(
       _amountCtrl.text.replaceAll(',', '')) ?? 0;
@@ -311,10 +369,15 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
         HapticFeedback.heavyImpact();
         Navigator.pop(context, true);
       }
-    } catch (e) {
+    } catch (e, st) {
+      AppLogger.error('finance', 'Lỗi thêm giao dịch thu chi: $e', e, st);
       if (mounted) {
+        // Máy chủ chặn phiếu tay của người không có quyền Thu Chi (guard_finance_manual_insert_v1).
+        final denied = e.toString().contains('FINANCE_MANUAL_DENIED');
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Lỗi: $e'),
+          content: Text(denied
+                ? 'Bạn không có quyền Thu Chi nên không ghi được phiếu thu/chi. Nhờ Chủ quán hoặc Quản lý.'
+                : 'Lưu giao dịch thất bại. Hãy chụp lại báo chủ app.'),
           backgroundColor: _kRed,
         ));
       }
@@ -323,8 +386,6 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
     }
   }
 
-  String _fmtMoney(int v) => v.toString().replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
