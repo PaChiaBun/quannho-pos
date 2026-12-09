@@ -1005,6 +1005,9 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
     HapticFeedback.mediumImpact();
     try {
       final cartSnapshot = ref.read(cartProvider);
+      final cashReceived = cartSnapshot.paymentMethod == 'cash'
+          ? (double.tryParse(_cashReceivedCtrl.text.trim()) ?? 0.0)
+          : 0.0;
       final sRepo = ref.read(settingsRepositoryProvider);
 
       // Song song hóa việc lấy thông tin cấu hình và loyalty rate với timeout 2 giây
@@ -1090,6 +1093,7 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
             subtotal: saleResult.subtotal,
             discount: saleResult.discount,
             total: saleResult.totalAmount,
+            cashReceived: cashReceived,
             paymentMethod: paymentLabel,
             customerName: cartSnapshot.customerName,
             loyaltyPoints: cartSnapshot.loyaltyPtsUsed > 0
@@ -1242,6 +1246,7 @@ class _CheckoutSheetState extends ConsumerState<CheckoutSheet> {
               subtotal: saleResult.subtotal,
               discount: saleResult.discount,
               total: saleResult.totalAmount,
+              cashReceived: cashReceived,
               paymentMethod: paymentLabel,
               customerName: cartSnapshot.customerName,
               loyaltyPoints: cartSnapshot.loyaltyPtsUsed > 0

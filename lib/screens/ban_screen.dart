@@ -4816,6 +4816,7 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
     String? couponCode,
     double surcharge = 0,
     double traVi = 0,
+    double cashReceived = 0,
     bool allowQuoteReconfirmation = true,
   }) async {
     final banRepo = ref.read(banRepositoryProvider);
@@ -4921,6 +4922,7 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
               couponCode: couponCode,
               surcharge: quote.surcharge,
               traVi: traVi,
+              cashReceived: cashReceived,
               allowQuoteReconfirmation: false,
             );
           }
@@ -5066,6 +5068,7 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
             discount: serverDiscount,
             total: finalTotal,
             daTruVi: viDaTru,
+            cashReceived: payMethod == 'cash' ? cashReceived : 0,
             paymentMethod: payMethod,
             type: BillType.receipt,
             waiterName: _resolveWaiterName(
@@ -5989,6 +5992,7 @@ class _TableSessionSheetState extends ConsumerState<_TableSessionSheet> {
         couponCode: couponCode,
         surcharge: surcharge,
         traVi: ((result['traVi'] as num?) ?? 0).toDouble(),
+        cashReceived: ((result['cashReceived'] as num?) ?? 0).toDouble(),
       );
     } finally {
       _isCheckingOut = false;
@@ -9424,6 +9428,9 @@ class _CheckoutSheetState extends ConsumerState<_CheckoutSheet> {
                       'couponCode': _appliedCoupon?.code,
                       'surcharge': _shippingFee,
                       'traVi': _traThemVi ? 1000000000 : 0, // máy chủ tự giới hạn theo tổng và số dư ví
+                      'cashReceived': _payMethod == 'cash'
+                          ? (double.tryParse(_cashReceivedCtrl.text.trim()) ?? 0.0)
+                          : 0.0,
                     });
                   },
             style: ElevatedButton.styleFrom(

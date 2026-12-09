@@ -54,8 +54,57 @@ class BillData {
   /// mã QR chuyển khoản lấy số còn phải trả (không thì khách quét QR trả luôn phần đã cọc — QC 28/11).
   final double daTruVi;
 
+  /// Tiền mặt khách đưa (metadata giao nhận tiền, không cộng doanh thu, không đổi tổng đơn).
+  final double cashReceived;
+
   /// Số khách còn phải trả sau phần ví.
   double get conPhaiTra => total - daTruVi > 0 ? total - daTruVi : 0;
+
+  /// Chỉ in "Khách đưa / Tiền thối" khi thu ngân nhập số >= số còn phải trả.
+  bool get hasValidCashReceived => cashReceived > 0 && cashReceived >= conPhaiTra;
+
+  /// Tiền thối trả lại khách (tính thuần từ cashReceived - conPhaiTra, không âm).
+  double get changeAmount => hasValidCashReceived ? (cashReceived - conPhaiTra) : 0;
+
+  /// Đọc thuế suất % từ config mẫu bill (hỗ trợ cả String `'8'` và num `8`).
+  static double parseTaxRate(dynamic raw, {double fallback = 8.0}) {
+    if (raw is num) return raw.toDouble().clamp(0.0, 100.0);
+    if (raw is String) {
+      final parsed = double.tryParse(raw.trim());
+      if (parsed != null) return parsed.clamp(0.0, 100.0);
+    }
+    return fallback;
+  }
+
+  /// Tính phần thuế VAT đã bao gồm trong tổng tiền bán hàng: total * rate / (100 + rate).
+  static double computeIncludedVat(double total, double ratePercent) {
+    if (total <= 0 || ratePercent <= 0) return 0;
+    return total * ratePercent / (100 + ratePercent);
+  }
+
+  /// Trả về (nhãn, số tiền VAT, isIncluded) để in lên bill, hoặc null nếu tắt/không có thuế.
+  static ({String label, double amount, bool isIncluded})? resolveVatDisplay({
+    required double tax,
+    required double total,
+    required bool showTax,
+    required double taxRatePercent,
+  }) {
+    if (!showTax) return null;
+    if (tax > 0) {
+      return (label: 'Thuế VAT:', amount: tax, isIncluded: false);
+    }
+    if (taxRatePercent > 0 && total > 0) {
+      final rateStr = taxRatePercent == taxRatePercent.roundToDouble()
+          ? taxRatePercent.round().toString()
+          : taxRatePercent.toString();
+      return (
+        label: 'Đã gồm VAT ($rateStr%):',
+        amount: computeIncludedVat(total, taxRatePercent),
+        isIncluded: true,
+      );
+    }
+    return null;
+  }
 
   const BillData({
     required this.shopName,
@@ -78,6 +127,7 @@ class BillData {
     this.waiterName,
     this.transferCode,
     this.daTruVi = 0,
+    this.cashReceived = 0,
   });
 }
 
@@ -170,11 +220,13 @@ class BillPdfGenerator {
     pw.Font? customFont,
     pw.Font? customFontBold,
     double? paperMmOverride,
+    BillBlockTemplate? templateOverride,
   }) async {
     final pdf = pw.Document();
-    final tpl = await BillBlockTemplate.load(
-      stationKey: stationKey,
-    ); // key: bill_blocks_v2
+    final tpl = templateOverride ??
+        await BillBlockTemplate.load(
+          stationKey: stationKey,
+        ); // key: bill_blocks_v2
     final font = customFont ?? await fontLoader.loadRegular();
     final fontBold = customFontBold ?? await fontLoader.loadBold();
 
@@ -576,6 +628,15 @@ class BillPdfGenerator {
           final tfs = b.cfg<int>('totalFontSize', 14).toDouble();
           final isBold = b.cfg<bool>('boldTotal', true);
           final showSurcharge = b.cfg<bool>('showSurcharge', true);
+          final showTax = b.cfg<bool>('showTax', false);
+          final showChange = b.cfg<bool>('showChange', true);
+          final taxRate = BillData.parseTaxRate(b.config['taxRate']);
+          final vatInfo = BillData.resolveVatDisplay(
+            tax: bill.tax,
+            total: bill.total,
+            showTax: showTax,
+            taxRatePercent: taxRate,
+          );
 
           final surchargeItem = bill.items.firstWhereOrNull(
             (item) => item.name == 'Phí dịch vụ / Ship',
@@ -633,6 +694,20 @@ class BillPdfGenerator {
                     ),
                   ],
                 ),
+              if (vatInfo != null && !vatInfo.isIncluded)
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Text(
+                      vatInfo.label,
+                      style: pw.TextStyle(font: font, fontSize: fs),
+                    ),
+                    pw.Text(
+                      _money(vatInfo.amount),
+                      style: pw.TextStyle(font: font, fontSize: fs),
+                    ),
+                  ],
+                ),
               pw.SizedBox(height: 4),
               _fitRow(
                 'TỔNG CỘNG:',
@@ -641,6 +716,29 @@ class BillPdfGenerator {
                 pw.TextStyle(font: isBold ? fontBold : font, fontSize: tfs - 1),
                 pw.TextStyle(font: isBold ? fontBold : font, fontSize: tfs - 1),
               ),
+              if (vatInfo != null && vatInfo.isIncluded)
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(top: 2),
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text(
+                        vatInfo.label,
+                        style: pw.TextStyle(
+                          font: font,
+                          fontSize: (fs - 1).clamp(7.0, 14.0),
+                        ),
+                      ),
+                      pw.Text(
+                        _money(vatInfo.amount),
+                        style: pw.TextStyle(
+                          font: font,
+                          fontSize: (fs - 1).clamp(7.0, 14.0),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (bill.daTruVi > 0) ...[
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -661,6 +759,38 @@ class BillPdfGenerator {
                     pw.TextStyle(font: fontBold, fontSize: tfs),
                   ),
                 ),
+              ],
+              if (showChange &&
+                  bill.type == BillType.receipt &&
+                  bill.hasValidCashReceived) ...[
+                pw.SizedBox(height: 3),
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Text(
+                      'Khách đưa:',
+                      style: pw.TextStyle(font: font, fontSize: fs),
+                    ),
+                    pw.Text(
+                      _money(bill.cashReceived),
+                      style: pw.TextStyle(font: font, fontSize: fs),
+                    ),
+                  ],
+                ),
+                if (bill.changeAmount > 0)
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text(
+                        'Tiền thối:',
+                        style: pw.TextStyle(font: fontBold, fontSize: fs),
+                      ),
+                      pw.Text(
+                        _money(bill.changeAmount),
+                        style: pw.TextStyle(font: fontBold, fontSize: fs),
+                      ),
+                    ],
+                  ),
               ],
             ],
           );

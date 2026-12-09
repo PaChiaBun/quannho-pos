@@ -209,11 +209,17 @@ class _BlockConfigSheetState extends ConsumerState<BlockConfigSheet> {
 
   // ── totals ──
   List<Widget> _totalsFields() => [
-    _toggle('Hiện tạm tính', 'showSubtotal'),
-    _toggle('Hiện giảm giá', 'showDiscount'),
-    _toggle('Hiện phí dịch vụ / Ship', 'showSurcharge'),
+    _toggle('Hiện tạm tính', 'showSubtotal', defaultValue: true),
+    _toggle('Hiện giảm giá', 'showDiscount', defaultValue: true),
+    _toggle('Hiện phí dịch vụ / Ship', 'showSurcharge', defaultValue: true),
+    _toggle('Hiện khách đưa & tiền thối', 'showChange', defaultValue: true),
     _toggle('Hiện thuế VAT', 'showTax'),
-    _toggle('In đậm tổng', 'boldTotal'),
+    if ((_cfg['showTax'] as bool?) == true) ...[
+      const SizedBox(height: 6),
+      _label('Thuế suất VAT (đã gồm trong giá bán)', sub: true),
+      _chipGroup('taxRate', ['5', '8', '10'], ['5%', '8%', '10%']),
+    ],
+    _toggle('In đậm tổng', 'boldTotal', defaultValue: true),
     _sliderRow('Cỡ chữ tổng', 'totalFontSize', 10, 20),
     _sliderRow('Cỡ chữ chi tiết', 'fontSize', 8, 14),
   ];
@@ -382,12 +388,12 @@ class _BlockConfigSheetState extends ConsumerState<BlockConfigSheet> {
     );
   }
 
-  Widget _toggle(String label, String key) => Padding(
+  Widget _toggle(String label, String key, {bool defaultValue = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(children: [
       Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
       Switch(
-        value: _cfg[key] as bool? ?? false,
+        value: _cfg[key] as bool? ?? defaultValue,
         activeThumbColor: _kIndigo,
         onChanged: (v) => _set(key, v),
       ),
