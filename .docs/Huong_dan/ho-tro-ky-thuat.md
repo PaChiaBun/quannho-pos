@@ -137,6 +137,15 @@ Máy này vừa thêm, vừa thanh toán mà máy kia chưa thấy:
 2. Thoát hẳn app rồi mở lại, khởi động lại máy, cập nhật bản mới.
 3. Vẫn chậm: ghi lại chậm ở màn nào, giờ nào, máy nào rồi gửi hỗ trợ.
 
+### Quán mất mạng, rớt wifi thì bán sao; chuẩn bị cục phát 4G dự phòng
+App cần mạng internet để bán hàng, gửi bếp và đồng bộ giữa các máy. Khi mất mạng, đầu màn hình hiện dải đỏ **"Đang mất mạng. Số liệu có thể thiếu."** (từ bản 1.0.9); lúc này không nên mở bàn hay tạo mới thực đơn vì chưa tải được dữ liệu máy chủ.
+1. **Cách dự phòng tốt nhất cho quán:** chuẩn bị sẵn một **cục phát wifi 4G** (lắp SIM data còn hạn) đặt tại quầy, hoặc dùng bộ phát wifi hỗ trợ gắn SIM 4G dự phòng tự chuyển mạng khi đứt cáp quang.
+2. **Xử lý nhanh khi rớt wifi đột xuất:**
+   - Máy Sunmi có lắp SIM 4G: tắt wifi trên máy để tự chạy 4G.
+   - Máy tính bảng, điện thoại, máy tính Windows: bật **Điểm phát sóng (Hotspot 4G)** trên điện thoại Chủ quán hoặc Quản lý rồi nối máy thu ngân và máy bếp vào mạng đó để bán tiếp.
+3. **Lưu ý với máy in wifi/LAN:** đổi sang mạng wifi khác thì máy in LAN đang cắm dây vào bộ phát cũ sẽ không in được. Nếu quán dùng máy in mạng, nên dùng bộ phát có tính năng cắm thêm SIM 4G (giữ nguyên mạng nội bộ nên máy in vẫn in bình thường), hoặc dự phòng bằng máy in Sunmi cầm tay / máy in USB nối máy tính Windows.
+4. **Khi có mạng lại:** dải đỏ tự tắt sau vài giây, thực đơn và danh sách bàn tự tải lại. Nếu đang thanh toán dở lúc rớt mạng, không sửa món và không bấm thu lại ngay — dùng mục **"Đối soát / tiếp tục đơn cũ"** (ở Bán hàng) hoặc xem lại trạng thái bàn trước khi thu.
+
 ### Cập nhật app, không cập nhật được, cài bản mới có mất dữ liệu không
 Cài bản mới không mất món và đơn vì dữ liệu nằm trên máy chủ.
 1. App tự báo khi mở nếu có bản mới; không có nút kiểm tra tay. Báo "Bắt buộc cập nhật" thì phải cập nhật mới dùng tiếp.

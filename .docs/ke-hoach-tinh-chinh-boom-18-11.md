@@ -500,3 +500,17 @@ Kiểm thử: thêm 4 (2 chạy cả luồng với máy chủ giả, 2 cho hàm)
 
 **Giới hạn đã biết:** danh sách cụm chê chỉ có vài cụm rõ ràng ("không dùng", "bỏ app", "không an toàn", "thất vọng"…), câu chê nói kiểu khác vẫn nhận "Dạ không có gì ạ!". Lượt ngay sau nhóm 6 (Boom bảo "gửi ảnh báo cáo") là câu trả lời của máy chủ, lô này không đụng.
 
+### 09/12/2026 — Chạy chấm mù giai đoạn 3b (Chủ Quán duyệt chạy, ~1,73 USD)
+
+- **Thiết lập:** So bản mã cũ trước lần 250 (`276f1a4`, lần 249) với bản đang chạy (`448e19a`, lần 268) trên **7 quán đang hoạt động**, cùng mốc `2026-12-09T11:30:00+07:00`. Bộ kiểm bất biến `soi.ts`: **130 cảnh báo khác nhau (cũ) → 0 cảnh báo (mới)**. `sinh.ts` chọn **28 cặp** xoay vòng đủ 9 loại câu, sinh bằng `gpt-6-sol` (0 lỗi, 0 câu >12s; TB 3,7s cũ / 4,3s mới; chi phí thực tế **~1,73 USD** giá đủ). `tron.py` chia mù 4 phần (`p1`–`p4`, 7 cặp/phần), 4 giám khảo độc lập chấm mù đối chiếu **SỔ THẬT** trước, khối số bản mới sau, mở khoá bằng `tong.py`. Dữ liệu quán thật chỉ lưu tạm ngoài repo và đã xoá sau khi tổng hợp.
+- **Kết quả tổng (28 cặp, thang 16):**
+  - Bản cũ (lần 249): **11,36 / 16** — **8 dùng được**, 11 tạm, **9 hỏng**.
+  - Bản mới (lần 268): **14,21 / 16** — **23 dùng được**, 4 tạm, **1 hỏng**.
+  - **Chênh lệch (mới − cũ):** **`+2,86 ± 1,30`** (95% CI dương rõ rệt). **Thắng 21 · Hoà 5 · Thua 2.**
+- **Theo nhóm câu:** `chan_doan` `11,56 → 15,22` (`+3,67 ± 1,76`, 9/9 dùng được); `khac` `10,00 → 13,40` (`+3,40 ± 2,71`); `quyet_dinh` `12,33 → 14,33` (`+2,00`); `so_sanh` `12,83 → 14,00` (`+1,17`). Tăng mạnh nhất: `thu` (`5,67 → 15,33`, `+9,67`), `gio` (`11,00 → 15,00`), `buoi` (`11,67 → 15,33`), `du_bao` (`12,00 → 15,33`).
+- **8/8 tiêu chí đều tăng (TB /2):** `thang` `1,89 → 2,00`, `dung_so` `1,21 → 1,86`, `tim_van_de` `1,07 → 1,68`, `ly_le` `1,36 → 1,68`, `viec_lam` `0,93 → 1,43`, `dung_quan` `1,39 → 1,93`, `than_trong` `1,57 → 1,64`, `gon` `1,93 → 2,00`.
+- **Điểm nhỏ còn lộ ra từ 2 ca thua & 3 câu `tong` mức tạm:**
+  1. 1 câu `so_sanh:so_ky` (câu hỏng duy nhất của bản mới, `15 → 11`): tổng kỳ giảm nhưng bình quân/ngày có đơn tăng khi kỳ trước có ngày nghỉ/lẻ, dẫn tới diễn đạt ngược chiều so với tổng kỳ trong sổ thật.
+  2. 1 câu `quyet_dinh:gia` (`15 → 13`): bản mới nghiêng sang thử tăng giá nhẹ dù món chủ lực chưa nhập giá vốn (bản cũ khuyên chưa tăng).
+  3. Nhóm `tong` ("tháng trước bán được bao nhiêu"): khi tháng đó chỉ phát sinh đơn một phần tháng, cả 2 bản chưa nhắc kèm số ngày thực bán.
+

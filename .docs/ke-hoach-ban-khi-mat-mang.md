@@ -1,6 +1,7 @@
 # Kế hoạch: Bán khi mất mạng
 
-> Lập 23/11/2026 theo câu hỏi của Chủ Quán: "làm sao để máy vẫn dùng được khi không có mạng". Mới khảo sát và lập kế hoạch. **Chưa sửa mã, chưa đổi gì trên máy chủ. Chờ Chủ Quán chọn phạm vi.**
+> Lập 23/11/2026 theo câu hỏi của Chủ Quán: "làm sao để máy vẫn dùng được khi không có mạng".
+> **Chốt phạm vi (09/12/2026):** Chủ Quán chọn **chỉ làm Phương án A** (viết hướng dẫn cục phát 4G dự phòng trong `.docs/Huong_dan/ho-tro-ky-thuat.md`, không sửa thêm app cho B1/B2). Dải báo "Đang mất mạng" đã lên bản 1.0.9+39.
 
 Trả lời ngắn: làm được ở mức **bán nhanh tại quầy trên một máy cài app**, đơn nằm chờ trong máy rồi tự gửi lên khi có mạng lại. Bàn, bếp trên màn hình, nhiều máy thấy nhau, ví khách, báo cáo thì chưa làm được khi mất mạng nếu không xây lại phần lớn app. Cách rẻ và nhanh nhất để quán không đứng hình vẫn là **cục phát 4G dự phòng**, nên làm trước dù chọn phạm vi nào.
 
