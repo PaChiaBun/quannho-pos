@@ -179,6 +179,8 @@ export interface ShopFacts {
   prev_revenue: number | null;
   /** Số đơn kỳ trước — biết mất khách hay đơn nhỏ đi. */
   prev_orders?: number | null;
+  /** Lần 269: số ngày thực có đơn của kỳ trước (từ get_daily_revenue_for_range_v1). */
+  prev_days?: number | null;
   top: { name: string; qty: number; revenue: number }[];
   slow: { name: string; qty: number }[];
   /** Theo nhóm món của quán (Đồ ăn / Đồ uống / Topping…) — so món trong cùng nhóm. */
@@ -931,6 +933,7 @@ export function parseFacts(v: unknown): ShopFacts | null {
     yoy: parseYoy(f.yoy),
     prev_from: prevPeriod ? ymd(f.prev_from) : null,
     prev_to: prevPeriod ? ymd(f.prev_to) : null,
+    prev_days: prevPeriod && f.prev_days !== undefined && f.prev_days !== null ? num(f.prev_days, 400) : null,
     prev_by_hour: prevPeriod ? numList(f.prev_by_hour, 24) : null,
     prev_by_weekday: prevPeriod ? numList(f.prev_by_weekday, 7) : null,
     moves: prevPeriod ? parseMoves(f.moves) : null,
@@ -1063,8 +1066,18 @@ export function ngayBan(f: ShopFacts): { cnt: number[] | null; le: string[]; coD
 }
 
 // lần 80: số ngày có mở bán trong kỳ (bỏ thứ không bán, vd nghỉ Chủ nhật) — mốc doanh thu / ngày chia cho số này
-/** Số ngày mở bán của kỳ trước: thứ nào kỳ trước (hoặc kỳ này, khi thiếu số kỳ trước) có 0đ thì coi là nghỉ. */
-const ngayMoKyTruoc = (f: ShopFacts) => (weekdayCounts(f.prev_from, f.prev_to) ?? []).reduce((t, c, k) => t + ((f.prev_by_weekday ?? f.by_weekday) && !(f.prev_by_weekday ?? f.by_weekday)![k] && c >= 2 ? 0 : c), 0);
+/** Số ngày mở bán của kỳ trước: ưu tiên số ngày thực có đơn (`prev_days`, cùng thước đo với `coDon` của kỳ này);
+ *  khi thiếu `prev_days` và kỳ <= 7 ngày thì bỏ thứ 0đ trong `prev_by_weekday` (tránh lỗi quán bán tối hỏi sáng sớm bị chia thêm 1 ngày). */
+const ngayMoKyTruoc = (f: ShopFacts) => {
+  if (f.prev_days && f.prev_days > 0) return f.prev_days;
+  const cnt = weekdayCounts(f.prev_from, f.prev_to) ?? [];
+  const tongLich = cnt.reduce((a, b) => a + b, 0);
+  if (tongLich > 0 && tongLich <= 7 && f.prev_by_weekday) {
+    const co = cnt.reduce((t, c, k) => t + (c > 0 && f.prev_by_weekday![k] > 0 ? 1 : 0), 0);
+    if (co > 0) return co;
+  }
+  return cnt.reduce((t, c, k) => t + ((f.prev_by_weekday ?? f.by_weekday) && !(f.prev_by_weekday ?? f.by_weekday)![k] && c >= 2 ? 0 : c), 0);
+};
 // 05/11: thứ chỉ có 1 ngày trong kỳ mà 0đ chưa đủ để gọi là nghỉ (kỳ 5 ngày ghi "Thứ 3, Chủ nhật: quán NGHỈ")
 const ngayMoBan = (f: ShopFacts) => {
   const { cnt, coDon } = ngayBan(f);
@@ -1555,7 +1568,17 @@ export function formatFacts(f: ShopFacts, now: Date = new Date(), question = '',
   const shortPeriod = motNgayKy || duBao || kyNgan || f.orders === 0;
   // Tính sẵn % so kỳ trước + giá trị đơn trung bình (GPT hay bỏ qua / tính sai — chấm cố vấn 24/10)
   const avg = f.orders > 0 ? ` Trung bình ${vnd(f.revenue / f.orders)} / đơn.` : '';
-  const lines = [`Kỳ: ${f.period}. Doanh thu ${vnd(f.revenue)} từ ${f.orders} đơn hoàn thành.${avg}`];
+  // Lần 269 (chấm mù 3b 09/12): kỳ dài (>= 14 ngày lịch, vd "Tháng trước") nhưng chỉ phát sinh đơn trong một phần tháng → nêu rõ số ngày có đơn & khoảng ngày
+  const phanThang = (() => {
+    if (!f.from || !f.to || !f.by_day?.length || !(f.orders > 0)) return '';
+    const tongLich = Math.round((Date.parse(`${f.to}T00:00:00Z`) - Date.parse(`${f.from}T00:00:00Z`)) / 86_400_000) + 1;
+    if (tongLich < 14) return '';
+    const ds = f.by_day.filter((x) => x.d >= f.from! && x.d <= f.to! && (x.revenue > 0 || x.orders > 0)).map((x) => x.d).sort();
+    if (!ds.length || ds.length > Math.floor(tongLich * 0.65)) return '';
+    const kg = ds[0] === ds[ds.length - 1] ? ngayThang(ds[0]) : `${ngayThang(ds[0])}–${ngayThang(ds[ds.length - 1])}`;
+    return ` (chỉ phát sinh đơn trong ${ds.length}/${tongLich} ngày: ${kg} — nhớ nhắc chủ quán số này chỉ phát sinh một phần kỳ).`;
+  })();
+  const lines = [`Kỳ: ${f.period}. Doanh thu ${vnd(f.revenue)} từ ${f.orders} đơn hoàn thành.${avg}${phanThang}`];
   // 06/11: ngày 0 đơn vẫn viết đủ Vì sao / Việc tuần này, bảo rà nguyên liệu và nhập giá vốn
   // 09/11 web Demo (lần 162): Thứ 2 trưa "tuần này so tuần trước" 0 đơn → "giảm 100%" và khuyên ẩn hết món chưa bán
   // lần 217c (Demo 10/11: "viết bài đăng fb hôm nay" lúc chưa có đơn → chỉ báo "chưa có đơn", không viết bài): câu xin viết không áp hai luật này

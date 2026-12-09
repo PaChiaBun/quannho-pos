@@ -263,13 +263,15 @@ export async function docBanHang(ctx: Ctx, ky: Ky): Promise<Record<string, unkno
   const raw = (tu: string, den: string) =>
     goi(ctx, 'rpc/boom_sales_raw_v1', { method: 'POST', body: JSON.stringify({ p_store: ctx.storeId, p_from: tu, p_to: den }) }) as Promise<Tho>;
   try {
-    const [cur, prev, mons, bao, ngay, huy, cts] = await Promise.all([
+    const [cur, prev, mons, bao, ngay, ngayTruoc, huy, cts] = await Promise.all([
       raw(ky.tu, ky.den),
       raw(ky.truocTu, ky.truocDen),
       goi(ctx, `products?select=id,name,category,sell_price,cost_price,cost_price_latest,is_topping,is_raw_material,unit,conversion_rate,conversion_unit&store_id=eq.${ctx.storeId}&is_active=eq.true&is_deleted=eq.false`) as Promise<Mon[]>,
       // các số dưới cùng nguồn màn Báo cáo; lỗi thì chỉ thiếu đúng số đó, không mất cả số bán hàng
       (goi(ctx, 'rpc/get_report_stats_for_range_v1', { method: 'POST', body: JSON.stringify({ p_store_id: ctx.storeId, p_from: ky.tu, p_to: ky.den }) }) as Promise<Record<string, unknown>>).catch(() => null),
       (goi(ctx, 'rpc/get_daily_revenue_for_range_v1', { method: 'POST', body: JSON.stringify({ p_store_id: ctx.storeId, p_from: ky.tu, p_to: ky.den }) }) as Promise<Record<string, unknown>[]>).catch(() => null),
+      // lần 269 (chấm mù 3b 09/12): đếm đúng số ngày thực có đơn của kỳ trước để so cùng thước đo với kỳ này (ngayMoBan dùng coDon)
+      (goi(ctx, 'rpc/get_daily_revenue_for_range_v1', { method: 'POST', body: JSON.stringify({ p_store_id: ctx.storeId, p_from: ky.truocTu, p_to: ky.truocDen }) }) as Promise<Record<string, unknown>[]>).catch(() => null),
       (goi(ctx, `void_audit_logs?select=void_type,requested_by_name,amount&store_id=eq.${ctx.storeId}&created_at=gte.${encodeURIComponent(ky.tu)}&created_at=lt.${encodeURIComponent(ky.den)}&limit=1000`) as Promise<Record<string, unknown>[]>).catch(() => null),
       // công thức gắn món (như lúc trừ kho: chưa xoá, có món đích); lỗi thì chỉ thiếu giá vốn công thức
       (goi(ctx, `recipes?select=pos_product_id,recipe_ingredients(ingredient_id,quantity,unit,yield_factor)&store_id=eq.${ctx.storeId}&is_deleted=eq.false&pos_product_id=not.is.null`) as Promise<CongThuc[]>).catch(() => null),
@@ -293,9 +295,12 @@ export async function docBanHang(ctx: Ctx, ky: Ky): Promise<Record<string, unkno
       }
     }
     const truoc = nenNho ? { ...prev, revenue: 0, orders: 0, items: [], by_hour: prev.by_hour.map(() => 0), by_weekday: prev.by_weekday.map(() => 0) } : prev;
+    const prevDays = !nenNho && Array.isArray(ngayTruoc)
+      ? ngayTruoc.filter((x) => n(x.total_revenue) > 0 || n(x.total_orders) > 0).length
+      : 0;
     // tên mọi món bán (không in vào khối số): để biết tên gọi tắt trong câu hỏi ứng mấy món của CẢ menu (lô 2 giai đoạn 2, B6)
     const tenMon = mons.filter((p) => p.is_raw_material !== true).map((p) => clip(String(p.name ?? ''), 60)).filter(Boolean).slice(0, 400);
-    return { ...dungFacts(ky, cur, truoc, mons, vonCongThuc(Array.isArray(cts) ? cts : [], mons)), ...soBaoCao(bao, ngay, huy), ...(zero ? { prev_zero: zero } : {}), ten_mon: tenMon };
+    return { ...dungFacts(ky, cur, truoc, mons, vonCongThuc(Array.isArray(cts) ? cts : [], mons)), ...soBaoCao(bao, ngay, huy), ...(prevDays > 0 ? { prev_days: prevDays } : {}), ...(zero ? { prev_zero: zero } : {}), ten_mon: tenMon };
   } catch {
     return null;
   }

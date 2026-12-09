@@ -2880,3 +2880,58 @@ Deno.test('02/12: trần mỗi giờ riêng cho quán Demo, quán khác giữ ng
   assertEquals(tranMoiGio('00000000-0000-0000-0000-000000009999', 100, thu), 100); // trần riêng không hạ trần chung
   assertEquals(tranMoiGio('00000000-0000-0000-0000-000000009999', 30, { ids: [], tran: 80 }), 30);
 });
+
+Deno.test('09/12 lần 269: quán bán tối hỏi sáng Thứ 4 không bị chia kỳ trước cho 3 ngày làm ngược chiều giảm thành tăng', () => {
+  const base = {
+    period: 'Tuần này (từ thứ Hai 7/12)',
+    from: '2026-12-07',
+    to: '2026-12-09',
+    revenue: 7_817_000,
+    orders: 86,
+    prev_period: 'cùng kỳ tuần trước',
+    prev_from: '2026-11-30',
+    prev_to: '2026-12-02',
+    prev_revenue: 9_584_300,
+    prev_orders: 100,
+    by_weekday: [4_138_000, 3_679_000, 0, 0, 0, 0, 0],
+    prev_by_weekday: [5_159_000, 4_425_300, 0, 0, 0, 0, 0],
+    by_day: [
+      { d: '2026-12-07', revenue: 4_138_000, orders: 45 },
+      { d: '2026-12-08', revenue: 3_679_000, orders: 41 },
+    ],
+    top: [{ name: 'Trà sữa', qty: 68, revenue: 3_000_000 }],
+    slow: [],
+  };
+  const now = new Date('2026-12-09T11:30:00+07:00');
+  // Có prev_days = 2: cùng 2 ngày có đơn → GIẢM 18,4%, KHÔNG biến thành TĂNG 22,3%
+  const t1 = formatFacts(parseFacts({ ...base, prev_days: 2 })!, now, 'tuần này so với tuần trước thế nào');
+  assert(t1.includes('GIẢM 18,4%'), `kỳ vọng GIẢM 18,4%, nhận:\n${t1}`);
+  assert(!t1.includes('TĂNG 22,3%'));
+  // Thiếu prev_days (bản app cũ): kỳ <= 7 ngày vẫn loại thứ 0đ ở prev_by_weekday → vẫn GIẢM 18,4%
+  const t2 = formatFacts(parseFacts(base)!, now, 'tuần này so với tuần trước thế nào');
+  assert(t2.includes('GIẢM 18,4%'), `kỳ vọng GIẢM 18,4% khi thiếu prev_days, nhận:\n${t2}`);
+  assert(!t2.includes('TĂNG 22,3%'));
+});
+
+Deno.test('09/12 lần 269: kỳ dài chỉ có đơn một phần tháng ghi rõ số ngày phát sinh đơn', () => {
+  const f = parseFacts({
+    period: 'Tháng trước (tháng 11)',
+    from: '2026-11-01',
+    to: '2026-11-30',
+    revenue: 7_085_000,
+    orders: 145,
+    by_day: [
+      { d: '2026-11-24', revenue: 1_000_000, orders: 20 },
+      { d: '2026-11-25', revenue: 1_000_000, orders: 20 },
+      { d: '2026-11-26', revenue: 1_000_000, orders: 21 },
+      { d: '2026-11-27', revenue: 1_000_000, orders: 21 },
+      { d: '2026-11-28', revenue: 1_000_000, orders: 21 },
+      { d: '2026-11-29', revenue: 1_000_000, orders: 21 },
+      { d: '2026-11-30', revenue: 1_085_000, orders: 21 },
+    ],
+    top: [{ name: 'Cà phê', qty: 50, revenue: 1_500_000 }],
+    slow: [],
+  })!;
+  const txt = formatFacts(f, new Date('2026-12-09T11:30:00+07:00'), 'tháng trước bán được bao nhiêu');
+  assert(txt.includes('chỉ phát sinh đơn trong 7/30 ngày: 24/11–30/11'), `thiếu ghi chú một phần tháng:\n${txt}`);
+});
