@@ -13,6 +13,9 @@ import 'package:quannho_pos/core/services/staff_service.dart';
 import 'package:quannho_pos/modules/tinhluong/repository/staff_salary_config_repository.dart';
 import '../../../core/services/store_auth_service.dart';
 import '../../../core/providers/permission_provider.dart';
+import '../../../core/utils/shift_schedule_utils.dart';
+import '../../../shared/widgets/fnb_time_picker_sheet.dart';
+import '../../../screens/shift_adjustment_sheets.dart';
 import '../repository/tinhluong_repository.dart';
 import '../services/payroll_evaluation_service.dart';
 
@@ -233,8 +236,18 @@ final _realtimeReportProv =
       }
 
       try {
-        // These three reads are independent; running them together removes
-        // one full network round-trip from the report's critical path.
+        // Chỉ lọc clock_out IS NOT NULL khi xem theo kỳ lương chốt;
+        // chế độ xem theo ngày/tuần/tháng bao gồm cả ca đang làm (LIVE) để Chủ quán thấy tiền công hôm nay.
+        final shiftQuery = db
+            .from('staff_shifts')
+            .select('*')
+            .eq('store_id', sid)
+            .gte('clock_in', fromIso)
+            .lte('clock_in', toIso);
+        final filteredShiftQuery = p.targetPeriod != null
+            ? shiftQuery.not('clock_out', 'is', null)
+            : shiftQuery;
+
         final loaded = await Future.wait<dynamic>([
           StaffService.getStaffList(sid)
               .timeout(
@@ -242,13 +255,7 @@ final _realtimeReportProv =
                 onTimeout: () => <StaffMember>[],
               )
               .catchError((_) => <StaffMember>[]),
-          db
-              .from('staff_shifts')
-              .select('*')
-              .eq('store_id', sid)
-              .gte('clock_in', fromIso)
-              .lte('clock_in', toIso)
-              .not('clock_out', 'is', null)
+          filteredShiftQuery
               .order('clock_in', ascending: false)
               .then<List<dynamic>>((rows) => rows as List<dynamic>)
               .timeout(const Duration(seconds: 8), onTimeout: () => <dynamic>[])
@@ -269,25 +276,7 @@ final _realtimeReportProv =
           final m = r as Map<String, dynamic>;
           final uid = m['user_id'] as String? ?? '';
           final userName = memberMap[uid]?.name ?? 'Nhân viên';
-
-          return ShiftRecord(
-            id: m['id'] as String,
-            userId: uid,
-            userName: userName,
-            clockIn: DateTime.parse(m['clock_in'] as String),
-            clockOut: m['clock_out'] != null
-                ? DateTime.parse(m['clock_out'] as String)
-                : null,
-            source: m['source'] as String? ?? 'app',
-            note: m['note'] as String? ?? '',
-            isOtApproved: m['is_ot_approved'] as bool? ?? false,
-            otReason: m['ot_reason'] as String?,
-            otApprovedBy: m['ot_approved_by'] as String?,
-            isForgotClockout: m['is_forgot_clockout'] as bool? ?? false,
-            isManagerOverridden: m['is_manager_overridden'] as bool? ?? false,
-            overrideReason: m['override_reason'] as String?,
-            overrideBy: m['override_by'] as String?,
-          );
+          return ShiftRecord.fromMap(m, userName: userName);
         }).toList();
 
         final Map<String, List<ShiftRecord>> userShiftMap = {};
@@ -415,6 +404,7 @@ final _realtimeReportProv =
               final calc = TinhLuongRepository.calculateSingleShiftEarnings(
                 shift: s,
                 config: cfg,
+                includeRunningShift: true,
               );
               staffHours += calc.totalHours;
               staffNetPay += calc.netPay;
@@ -491,11 +481,21 @@ class _PayrollReportScreenState extends ConsumerState<PayrollReportScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tab = TabController(length: 2, vsync: this);
 
-  SalaryReportPeriod _period = SalaryReportPeriod.month;
+  PayrollPeriodModel? _activePeriod;
+  late SalaryReportPeriod _period;
   DateTime _selectedDay = DateTime.now();
   DateTime _weekStart = _mondayOf(DateTime.now());
   int _navYear = DateTime.now().year;
   int _navMonth = DateTime.now().month;
+
+  @override
+  void initState() {
+    super.initState();
+    _activePeriod = widget.targetPeriod;
+    _period = widget.targetPeriod != null
+        ? SalaryReportPeriod.month
+        : SalaryReportPeriod.today;
+  }
 
   static DateTime _mondayOf(DateTime d) {
     final m = d.subtract(Duration(days: d.weekday - 1));
@@ -514,7 +514,7 @@ class _PayrollReportScreenState extends ConsumerState<PayrollReportScreen>
     weekStart: _weekStart,
     navYear: _navYear,
     navMonth: _navMonth,
-    targetPeriod: widget.targetPeriod,
+    targetPeriod: _activePeriod,
   );
 
   @override
@@ -636,12 +636,77 @@ class _PayrollReportScreenState extends ConsumerState<PayrollReportScreen>
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                     child: Column(
                       children: [
+                        if (_activePeriod != null) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _kNavy.withValues(alpha: 0.07),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: _kNavy.withValues(alpha: 0.16),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 14,
+                                  color: _kNavy,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Đang xem kỳ: ${_activePeriod!.name} (${_activePeriod!.fromDate} → ${_activePeriod!.toDate})',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: _kNavy,
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    minimumSize: const Size(0, 28),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: () => setState(() {
+                                    _activePeriod = null;
+                                    _period = SalaryReportPeriod.today;
+                                  }),
+                                  child: const Text(
+                                    'Xem hôm nay',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: _kOrange,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         _PeriodPills(
                           current: _period,
-                          onChanged: (p) => setState(() => _period = p),
+                          onChanged: (p) => setState(() {
+                            _activePeriod = null;
+                            _period = p;
+                          }),
                         ),
                         const SizedBox(height: 8),
-                        if (_period == SalaryReportPeriod.today)
+                        if (_activePeriod == null &&
+                            _period == SalaryReportPeriod.today)
                           _ReportNavBar.day(
                             date: _selectedDay,
                             canGoNext:
@@ -668,7 +733,8 @@ class _PayrollReportScreenState extends ConsumerState<PayrollReportScreen>
                             ),
                             onPick: () => _pickDay(context),
                           ),
-                        if (_period == SalaryReportPeriod.week)
+                        if (_activePeriod == null &&
+                            _period == SalaryReportPeriod.week)
                           _ReportNavBar.week(
                             weekStart: _weekStart,
                             canGoNext: _weekStart
@@ -688,7 +754,8 @@ class _PayrollReportScreenState extends ConsumerState<PayrollReportScreen>
                             ),
                             onPick: () => _pickWeek(context),
                           ),
-                        if (_period == SalaryReportPeriod.month)
+                        if (_activePeriod == null &&
+                            _period == SalaryReportPeriod.month)
                           _ReportNavBar.month(
                             year: _navYear,
                             month: _navMonth,
@@ -1448,12 +1515,16 @@ class _StaffShiftAuditSheetState extends ConsumerState<_StaffShiftAuditSheet> {
     ShiftRecord shift,
     bool canApprove,
   ) {
-    final calc = TinhLuongRepository.calculateSingleShiftEarnings(shift: shift);
+    final calc = TinhLuongRepository.calculateSingleShiftEarnings(
+      shift: shift,
+      config: widget.staff.config,
+      includeRunningShift: true,
+    );
     final dateStr = DateFormat('dd/MM/yyyy').format(shift.clockIn.toLocal());
     final inTime = DateFormat('HH:mm').format(shift.clockIn.toLocal());
     final outTime = shift.clockOut != null
         ? DateFormat('HH:mm').format(shift.clockOut!.toLocal())
-        : '--:--';
+        : 'Đang làm';
 
     final isForgot = shift.checkIsForgotClockout;
     final isOtUnapproved = !shift.isOtApproved && calc.overtimeHours > 0;
@@ -1533,6 +1604,21 @@ class _StaffShiftAuditSheetState extends ConsumerState<_StaffShiftAuditSheet> {
                   color: Color(0xFFDC2626),
                   fontWeight: FontWeight.w600,
                 ),
+              ),
+            ),
+          ],
+          if (shift.hasAdjustment) ...[
+            const SizedBox(height: 8),
+            FutureBuilder<List<ShiftAdjustmentLog>>(
+              future: StaffService.getShiftAdjustments(
+                storeId: widget.storeId,
+                shiftId: shift.id,
+                limit: 10,
+              ),
+              builder: (context, snap) => ShiftAdjustmentTimeline(
+                shift: shift,
+                logs: snap.data ?? const [],
+                loading: snap.connectionState == ConnectionState.waiting,
               ),
             ),
           ],
@@ -1714,13 +1800,14 @@ class _StaffShiftAuditSheetState extends ConsumerState<_StaffShiftAuditSheet> {
 
       setState(() => _loading = true);
       try {
-        await StaffService.approveOt(
+        final ok = await StaffService.approveOt(
           shiftId: shift.id,
           otReason: reasonCtrl.text.trim(),
           approvedBy: 'Quản Lý',
           storeId: widget.storeId,
           staffName: shift.userName,
         );
+        if (!ok) throw Exception('approveOt failed');
         if (mounted) {
           setState(() {
             _loading = false;
@@ -1761,56 +1848,169 @@ class _StaffShiftAuditSheetState extends ConsumerState<_StaffShiftAuditSheet> {
     ShiftRecord shift,
   ) async {
     final reasonCtrl = TextEditingController(text: 'Xác nhận ca quên chốt');
+    final clockInLocal = shift.clockIn.toLocal();
+    DateTime selectedClockOut =
+        shift.clockOut?.toLocal() ?? clockInLocal.add(const Duration(hours: 8));
+    if (!selectedClockOut.isAfter(clockInLocal)) {
+      selectedClockOut = clockInLocal.add(const Duration(hours: 8));
+    }
+    bool nextDay =
+        selectedClockOut.year != clockInLocal.year ||
+        selectedClockOut.month != clockInLocal.month ||
+        selectedClockOut.day != clockInLocal.day;
+
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text(
-          'Xác nhận ca quên chốt',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Bạn xác nhận thời gian làm việc thực tế cho ca quên chốt này chứ?',
-              style: TextStyle(fontSize: 13),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          final dur = selectedClockOut.difference(clockInLocal);
+          final invalidOut = !selectedClockOut.isAfter(clockInLocal);
+          return AlertDialog(
+            title: const Text(
+              'Xác nhận & sửa giờ ra ca',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Ghi chú',
-                border: OutlineInputBorder(),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Vào ca: ${DateFormat('HH:mm dd/MM/yyyy').format(clockInLocal)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: _kMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () async {
+                      final picked = await showFnbTimePicker(
+                        context: ctx,
+                        initialTime: TimeOfDay(
+                          hour: selectedClockOut.hour,
+                          minute: selectedClockOut.minute,
+                        ),
+                        title: 'Giờ ra ca thực tế',
+                        isEndPicker: true,
+                        referenceStartTime: TimeOfDay(
+                          hour: clockInLocal.hour,
+                          minute: clockInLocal.minute,
+                        ),
+                        accentColor: const Color(0xFF2563EB),
+                      );
+                      if (picked != null) {
+                        setDlgState(() {
+                          final baseDay = DateTime(
+                            clockInLocal.year,
+                            clockInLocal.month,
+                            clockInLocal.day,
+                          );
+                          var candidate = DateTime(
+                            baseDay.year,
+                            baseDay.month,
+                            baseDay.day,
+                            picked.hour,
+                            picked.minute,
+                          );
+                          if (!candidate.isAfter(clockInLocal)) {
+                            candidate = candidate.add(const Duration(days: 1));
+                            nextDay = true;
+                          } else if (nextDay) {
+                            candidate = candidate.add(const Duration(days: 1));
+                          }
+                          selectedClockOut = candidate;
+                        });
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFF2563EB)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.schedule_rounded,
+                            size: 18,
+                            color: Color(0xFF2563EB),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Ra ca: ${DateFormat('HH:mm · dd/MM/yyyy').format(selectedClockOut)}',
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: _kNavy,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.edit_rounded,
+                            size: 15,
+                            color: Color(0xFF2563EB),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    invalidOut
+                        ? '⚠️ Giờ ra ca phải sau giờ vào ca'
+                        : 'Thời lượng sau chỉnh: ${formatShiftDuration(dur.inMinutes)}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: invalidOut ? Colors.red : const Color(0xFF0F9D69),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: reasonCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Ghi chú / Lý do điều chỉnh',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-        actions: [
-          SizedBox(
-            height: 44,
-            child: TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Hủy'),
-            ),
-          ),
-          SizedBox(
-            height: 44,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
-              ),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text(
-                'Xác nhận',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
+            actions: [
+              SizedBox(
+                height: 44,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Hủy'),
                 ),
               ),
-            ),
-          ),
-        ],
+              SizedBox(
+                height: 44,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2563EB),
+                  ),
+                  onPressed: invalidOut ? null : () => Navigator.pop(ctx, true),
+                  child: const Text(
+                    'Lưu & xác nhận',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
 
@@ -1834,20 +2034,24 @@ class _StaffShiftAuditSheetState extends ConsumerState<_StaffShiftAuditSheet> {
 
       setState(() => _loading = true);
       try {
-        await StaffService.overrideShift(
+        final ok = await StaffService.overrideShift(
           shiftId: shift.id,
           storeId: widget.storeId,
+          newClockOut: selectedClockOut,
           overrideReason: reasonCtrl.text.trim(),
           approvedBy: 'Quản Lý',
           staffName: shift.userName,
         );
+        if (!ok) throw Exception('overrideShift failed');
         if (mounted) {
           setState(() {
             _loading = false;
             final idx = widget.staff.shifts.indexWhere((s) => s.id == shift.id);
             if (idx != -1) {
               widget.staff.shifts[idx] = shift.copyWith(
+                clockOut: selectedClockOut,
                 isManagerOverridden: true,
+                isForgotClockout: false,
                 overrideReason: reasonCtrl.text.trim(),
                 overrideBy: 'Quản Lý',
               );
@@ -1856,7 +2060,7 @@ class _StaffShiftAuditSheetState extends ConsumerState<_StaffShiftAuditSheet> {
           widget.onRefresh();
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('✅ Đã xác nhận ca quên chốt thành công'),
+              content: Text('✅ Đã cập nhật giờ ra ca & xác nhận thành công'),
               behavior: SnackBarBehavior.floating,
             ),
           );

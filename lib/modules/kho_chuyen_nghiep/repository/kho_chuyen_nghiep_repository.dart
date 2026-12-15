@@ -7,6 +7,10 @@ import '../../../core/utils/quantity_formatter.dart';
 import '../../../core/utils/server_time.dart';
 import '../../../core/utils/chain_compare.dart' show ymd;
 import '../../../core/utils/paged_query.dart';
+import '../../kho/repository/kho_repository.dart' show StockItem;
+import '../models/kho_pro_models.dart';
+
+export '../models/kho_pro_models.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MODELS & REPOSITORY — Kho Hàng Chuyên Nghiệp
@@ -29,6 +33,8 @@ class RecipeIngredientModel {
 
   // Snapshot fields (populated at read time)
   final String? ingredientName;
+  final String? subRecipeName;
+  final double? subRecipeCostPerUnit;
 
   /// Giá vốn theo ĐƠN VỊ KHO của nguyên liệu (VD: 50.000đ/gói, 55.000đ/kg).
   /// Giá cho 1 đơn vị công thức được suy ra qua [costPerRecipeUnit].
@@ -48,11 +54,20 @@ class RecipeIngredientModel {
     this.sortOrder = 0,
     this.yieldFactor = 1.0,
     this.ingredientName,
+    this.subRecipeName,
+    this.subRecipeCostPerUnit,
     this.ingredientCostLatest,
     this.productUnit = '',
     this.conversionRate = 0,
     this.conversionUnit = '',
   });
+
+  /// Tên hiển thị ưu tiên nguyên liệu, fallback tên công thức con
+  String get displayName =>
+      (ingredientName?.isNotEmpty == true ? ingredientName : subRecipeName) ?? '—';
+
+  bool get isSubRecipe => (ingredientId == null || ingredientId!.isEmpty) &&
+      (subRecipeId != null && subRecipeId!.isNotEmpty);
 
   /// % hao phí để hiển thị trên UI (VD: 0.8 → 20.0)
   double get wastePct => ((1.0 - yieldFactor) * 100).roundToDouble();
@@ -61,13 +76,18 @@ class RecipeIngredientModel {
   double get actualQuantity => yieldFactor > 0 ? quantity / yieldFactor : quantity;
 
   /// Giá vốn của 1 đơn vị công thức (đã quy đổi theo đơn vị kho + quy cách).
-  double get costPerRecipeUnit => recipeUnitCost(
-        costPerStockUnit: ingredientCostLatest ?? 0,
-        recipeUnit: unit,
-        productUnit: productUnit.isEmpty ? unit : productUnit,
-        conversionRate: conversionRate,
-        conversionUnit: conversionUnit,
-      );
+  double get costPerRecipeUnit {
+    if (isSubRecipe && (subRecipeCostPerUnit ?? 0) > 0) {
+      return subRecipeCostPerUnit!;
+    }
+    return recipeUnitCost(
+      costPerStockUnit: ingredientCostLatest ?? 0,
+      recipeUnit: unit,
+      productUnit: productUnit.isEmpty ? unit : productUnit,
+      conversionRate: conversionRate,
+      conversionUnit: conversionUnit,
+    );
+  }
 
   /// Chi phí 1 dòng nguyên liệu — quy đổi đơn vị như trừ kho + tính hao phí
   double get lineCost => costPerRecipeUnit * actualQuantity;
@@ -108,6 +128,8 @@ class RecipeModel {
   final String servingUnit;
   final String? posProductId;   // FK mềm → products.id (POS item)
   final String? imageUrl;
+  final List<String> sopSteps;  // Các bước chế biến (SOP bếp/bar)
+  final double? shelfLifeHours; // Hạn dùng mỗi mẻ bán thành phẩm (giờ)
   final bool isActive;
   final String createdAt;
   final List<RecipeIngredientModel> ingredients;
@@ -122,33 +144,52 @@ class RecipeModel {
     this.servingUnit = 'phần',
     this.posProductId,
     this.imageUrl,
+    this.sopSteps = const [],
+    this.shelfLifeHours,
     this.isActive = true,
     required this.createdAt,
     this.ingredients = const [],
   });
 
+  /// Giá vốn của cả công thức (1 mẻ nấu, hoặc 1 phần nếu servingSize == 1).
   double get costPerServing =>
       ingredients.fold(0.0, (sum, i) => sum + i.lineCost);
+
+  /// Giá vốn cho ĐÚNG 1 đơn vị khẩu phần (chia cho servingSize nếu > 1) — dùng khi đối chiếu giá bán POS.
+  double get costPerSingleUnit =>
+      servingSize > 1 ? costPerServing / servingSize : costPerServing;
 
   /// Một mẻ công thức: "phần" (món 1 phần) hoặc "16 lít" (cốt nấu theo mẻ). [costPerServing] là giá của cả
   /// mẻ — trước ghi "/phần" cho cả cốt trà 16 lít.
   String get yieldLabel =>
       servingSize == 1 ? servingUnit : fmtStock(servingSize, servingUnit);
 
-  factory RecipeModel.fromMap(Map<String, dynamic> m) => RecipeModel(
-    id:           m['id'] as String,
-    storeId:      m['store_id'] as String,
-    name:         m['name'] as String,
-    description:  m['description'] as String?,
-    category:     m['category'] as String?,
-    servingSize:  (m['serving_size'] as num?)?.toDouble() ?? 1,
-    servingUnit:  m['serving_unit'] as String? ?? 'phần',
-    posProductId: m['pos_product_id'] as String?,
-    imageUrl:     m['image_url'] as String?,
-    isActive:     m['is_active'] as bool? ?? true,
-    createdAt:    m['created_at'] as String? ?? '',
-    ingredients:  (m['__ingredients'] as List<RecipeIngredientModel>?) ?? [],
-  );
+  factory RecipeModel.fromMap(Map<String, dynamic> m) {
+    final rawSteps = m['sop_steps'];
+    final parsedSteps = <String>[];
+    if (rawSteps is List) {
+      for (final s in rawSteps) {
+        final t = s?.toString().trim() ?? '';
+        if (t.isNotEmpty) parsedSteps.add(t);
+      }
+    }
+    return RecipeModel(
+      id:             m['id'] as String,
+      storeId:        m['store_id'] as String,
+      name:           m['name'] as String,
+      description:    m['description'] as String?,
+      category:       m['category'] as String?,
+      servingSize:    (m['serving_size'] as num?)?.toDouble() ?? 1,
+      servingUnit:    m['serving_unit'] as String? ?? 'phần',
+      posProductId:   m['pos_product_id'] as String?,
+      imageUrl:       m['image_url'] as String?,
+      sopSteps:       parsedSteps,
+      shelfLifeHours: (m['shelf_life_hours'] as num?)?.toDouble(),
+      isActive:       m['is_active'] as bool? ?? true,
+      createdAt:      m['created_at'] as String? ?? '',
+      ingredients:    (m['__ingredients'] as List<RecipeIngredientModel>?) ?? [],
+    );
+  }
 }
 
 class ProductionOrderModel {
@@ -157,10 +198,15 @@ class ProductionOrderModel {
   final String recipeId;
   final String recipeName;
   final double quantity;
+  final double? actualOutputQty;
   final String status;   // pending / in_progress / done / cancelled
   final String scheduledDate;
   final String? note;
   final String? completedAt;
+  final String? expiresAt;
+  final String? reversedAt;
+  final String? reversedBy;
+  final String? reverseReason;
   final String createdAt;
 
   const ProductionOrderModel({
@@ -169,28 +215,39 @@ class ProductionOrderModel {
     required this.recipeId,
     required this.recipeName,
     required this.quantity,
+    this.actualOutputQty,
     required this.status,
     required this.scheduledDate,
     this.note,
     this.completedAt,
+    this.expiresAt,
+    this.reversedAt,
+    this.reversedBy,
+    this.reverseReason,
     required this.createdAt,
   });
 
   bool get isPending   => status == 'pending';
   bool get isCompleted => status == 'done';
+  bool get isReversed  => reversedAt != null && reversedAt!.isNotEmpty;
 
   factory ProductionOrderModel.fromMap(Map<String, dynamic> m) =>
       ProductionOrderModel(
-        id:            m['id'] as String,
-        storeId:       m['store_id'] as String,
-        recipeId:      m['recipe_id'] as String,
-        recipeName:    m['recipe_name'] as String,
-        quantity:      (m['quantity'] as num).toDouble(),
-        status:        m['status'] as String? ?? 'pending',
-        scheduledDate: m['scheduled_date'] as String,
-        note:          m['note'] as String?,
-        completedAt:   m['completed_at'] as String?,
-        createdAt:     m['created_at'] as String? ?? '',
+        id:              m['id'] as String,
+        storeId:         m['store_id'] as String,
+        recipeId:        m['recipe_id'] as String,
+        recipeName:      m['recipe_name'] as String,
+        quantity:        (m['quantity'] as num).toDouble(),
+        actualOutputQty: (m['actual_output_qty'] as num?)?.toDouble(),
+        status:          m['status'] as String? ?? 'pending',
+        scheduledDate:   m['scheduled_date'] as String,
+        note:            m['note'] as String?,
+        completedAt:     m['completed_at'] as String?,
+        expiresAt:       m['expires_at'] as String?,
+        reversedAt:      m['reversed_at'] as String?,
+        reversedBy:      m['reversed_by'] as String?,
+        reverseReason:   m['reverse_reason'] as String?,
+        createdAt:       m['created_at'] as String? ?? '',
       );
 }
 
@@ -227,7 +284,11 @@ class KhoProRepository {
   // ── Helper ────────────────────────────────────────────────────────────────
   Future<String?> _storeId() async {
     final info = await StoreAuthService.getStoreInfo();
-    return info['store_id'] as String?;
+    final id = info['store_id'] as String?;
+    if (id != null && id.isNotEmpty) {
+      _sb.rest.headers['x-store-id'] = id;
+    }
+    return id;
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -275,38 +336,88 @@ class KhoProRepository {
       }
     }
 
-    // 4. Build ingredient models with cost snapshots
+    final costMethod = await fetchCostMethod();
+
+    // 4. Build ingredient models with cost snapshots (1st pass: direct ingredients)
+    final recipeRowById = <String, Map<String, dynamic>>{
+      for (final row in recipeRows) (row as Map)['id'] as String: Map<String, dynamic>.from(row),
+    };
     final ingByRecipe = <String, List<RecipeIngredientModel>>{};
     for (final row in ingRows) {
       final r = row as Map<String, dynamic>;
       final recipeId = r['recipe_id'] as String;
       final ingId = r['ingredient_id'] as String?;
+      final subId = r['sub_recipe_id'] as String?;
       final prodData = ingId != null ? productMap[ingId] : null;
+      final subData = subId != null ? recipeRowById[subId] : null;
 
       ingByRecipe.putIfAbsent(recipeId, () => []).add(
         RecipeIngredientModel(
           id:                    r['id'] as String,
           recipeId:              recipeId,
           ingredientId:          ingId,
-          subRecipeId:           r['sub_recipe_id'] as String?,
+          subRecipeId:           subId,
           quantity:              (r['quantity'] as num).toDouble(),
           unit:                  r['unit'] as String,
           note:                  r['note'] as String?,
           sortOrder:             (r['sort_order'] as int?) ?? 0,
-          yieldFactor:           (r['yield_factor'] as num?)?.toDouble() ?? 1.0,  // ← FIX: đọc từ DB
+          yieldFactor:           (r['yield_factor'] as num?)?.toDouble() ?? 1.0,
           ingredientName:        prodData?['name'] as String?,
-          // Giá vốn theo đơn vị kho; quy đổi sang đơn vị công thức nằm ở RecipeIngredientModel
+          subRecipeName:         subData?['name'] as String?,
           ingredientCostLatest: effectiveUnitCost(
             (prodData?['cost_price_latest'] as num?) ?? 0,
             (prodData?['cost_price'] as num?) ?? 0,
+            method: costMethod,
           ),
           productUnit:    (prodData?['unit'] as String?) ?? '',
           conversionRate: (prodData?['conversion_rate'] as num?)?.toDouble() ?? 0,
           conversionUnit: (prodData?['conversion_unit'] as String?) ?? '',
         ),
       );
-
     }
+
+    // 2nd pass: điền giá vốn cho các dòng sub_recipe_id (1 tầng)
+    final baseCostByRecipeId = <String, ({double cost, double size, String unit})>{};
+    for (final entry in recipeRowById.entries) {
+      final list = ingByRecipe[entry.key] ?? const [];
+      final baseCost = list.fold<double>(0, (s, i) => s + (i.isSubRecipe ? 0 : i.lineCost));
+      baseCostByRecipeId[entry.key] = (
+        cost: baseCost,
+        size: (entry.value['serving_size'] as num?)?.toDouble() ?? 1.0,
+        unit: (entry.value['serving_unit'] as String?) ?? 'phần',
+      );
+    }
+    ingByRecipe.forEach((rid, list) {
+      for (var idx = 0; idx < list.length; idx++) {
+        final item = list[idx];
+        if (!item.isSubRecipe) continue;
+        final subInfo = baseCostByRecipeId[item.subRecipeId];
+        if (subInfo == null || subInfo.size <= 0) continue;
+        final subPerRecipeUnit = recipeUnitCost(
+          costPerStockUnit: subInfo.cost / subInfo.size,
+          recipeUnit: item.unit,
+          productUnit: subInfo.unit,
+        );
+        list[idx] = RecipeIngredientModel(
+          id: item.id,
+          recipeId: item.recipeId,
+          ingredientId: item.ingredientId,
+          subRecipeId: item.subRecipeId,
+          quantity: item.quantity,
+          unit: item.unit,
+          note: item.note,
+          sortOrder: item.sortOrder,
+          yieldFactor: item.yieldFactor,
+          ingredientName: item.ingredientName,
+          subRecipeName: item.subRecipeName,
+          subRecipeCostPerUnit: subPerRecipeUnit,
+          ingredientCostLatest: item.ingredientCostLatest,
+          productUnit: item.productUnit,
+          conversionRate: item.conversionRate,
+          conversionUnit: item.conversionUnit,
+        );
+      }
+    });
 
     // 5. Assemble final models
     return recipeRows.map((row) {
@@ -346,6 +457,8 @@ class KhoProRepository {
     String servingUnit = 'phần',
     String? posProductId,
     String? imageUrl,
+    List<String> sopSteps = const [],
+    double? shelfLifeHours,
     required List<RecipeIngredientModel> ingredients,
   }) async {
     final storeId = await _storeId();
@@ -355,17 +468,19 @@ class KhoProRepository {
     final now = DateTime.now().toUtc().toIso8601String();
 
     await _sb.from('recipes').insert({
-      'id':             id,
-      'store_id':       storeId,
-      'name':           name,
-      'description':    description,
-      'category':       category,
-      'serving_size':   servingSize,
-      'serving_unit':   servingUnit,
-      'pos_product_id': posProductId,
-      'image_url':      imageUrl,
-      'created_at':     now,
-      'updated_at':     now,
+      'id':               id,
+      'store_id':         storeId,
+      'name':             name,
+      'description':      description,
+      'category':         category,
+      'serving_size':     servingSize,
+      'serving_unit':     servingUnit,
+      'pos_product_id':   posProductId,
+      'image_url':        imageUrl,
+      'sop_steps':        sopSteps,
+      'shelf_life_hours': shelfLifeHours,
+      'created_at':       now,
+      'updated_at':       now,
     });
 
     await _saveIngredients(id, ingredients);
@@ -380,6 +495,9 @@ class KhoProRepository {
     String? servingUnit,
     String? posProductId,
     String? imageUrl,
+    List<String>? sopSteps,
+    double? shelfLifeHours,
+    bool updateShelfLife = false,
     List<RecipeIngredientModel>? ingredients,
   }) async {
     final updates = <String, dynamic>{
@@ -391,12 +509,33 @@ class KhoProRepository {
     if (servingSize != null)   updates['serving_size']   = servingSize;
     if (servingUnit != null)   updates['serving_unit']   = servingUnit;
     // FIX: luôn ghi pos_product_id — kể cả null (để xoá liên kết POS)
-    // Bug cũ: `if (posProductId != null)` → recipe tạo không có POS link không bao giờ được gắn
     updates['pos_product_id'] = posProductId;
     if (imageUrl != null)      updates['image_url']      = imageUrl;
+    if (sopSteps != null)      updates['sop_steps']      = sopSteps;
+    if (updateShelfLife || shelfLifeHours != null) {
+      updates['shelf_life_hours'] = shelfLifeHours;
+    }
 
     await _sb.from('recipes').update(updates).eq('id', id);
     if (ingredients != null) await _saveIngredients(id, ingredients);
+  }
+
+  /// Nhân bản nhanh 1 công thức (bỏ gắn món POS để tránh trùng liên kết 1-1).
+  Future<String> duplicateRecipe(RecipeModel source, {String? newName}) async {
+    return createRecipe(
+      name: newName?.trim().isNotEmpty == true
+          ? newName!.trim()
+          : '${source.name} (bản sao)',
+      description: source.description,
+      category: source.category,
+      servingSize: source.servingSize,
+      servingUnit: source.servingUnit,
+      posProductId: null,
+      imageUrl: source.imageUrl,
+      sopSteps: source.sopSteps,
+      shelfLifeHours: source.shelfLifeHours,
+      ingredients: source.ingredients,
+    );
   }
 
   Future<void> deleteRecipe(String id) async {
@@ -727,15 +866,24 @@ class KhoProRepository {
   }
 
   /// Hoàn thành lệnh sản xuất: server trừ nguyên liệu + CỘNG thành phẩm vào kho nguyên tử
-  /// (RPC `complete_production_order_v1`, migration FIX 11). Trả về mô tả kết quả để hiển thị,
-  /// hoặc null nếu lệnh đã hoàn thành trước đó.
+  /// (hỗ trợ [actualOutputQty] — sản lượng thực thu theo đơn vị công thức + HSD bán thành phẩm).
   Future<String?> completeProductionOrder(
-      ProductionOrderModel order, RecipeModel recipe) async {
+    ProductionOrderModel order,
+    RecipeModel recipe, {
+    double? actualOutputQty,
+  }) async {
+    final storeId = await _storeId();
     try {
-      final res = await _sb.rpc('complete_production_order_v1',
-          params: {'p_order_id': order.id});
+      final res = await _sb.rpc('complete_production_order_v2', params: {
+        'p_order_id': order.id,
+        if (actualOutputQty != null && actualOutputQty > 0)
+          'p_actual_output_qty': actualOutputQty,
+      });
       if (res is Map && res['success'] == true) {
         if (res['already_completed'] == true) return null;
+        if (storeId != null && storeId.isNotEmpty) {
+          CoreProductRepository.notifyDataChanged(storeId);
+        }
         final outQty = (res['output_qty'] as num?)?.toDouble() ?? 0;
         if (outQty > 0) {
           return 'Đã nhập ${fmtQty(outQty)} ${res['output_unit'] ?? ''} ${res['output_name'] ?? ''} vào kho';
@@ -746,12 +894,45 @@ class KhoProRepository {
           (res is Map ? res['message'] : null) ?? 'Không hoàn thành được lệnh sản xuất');
     } on PostgrestException catch (e) {
       if (e.code == 'PGRST202' || e.message.contains('Could not find the function')) {
-        // Server chưa có FIX 11 → cách cũ (chỉ trừ nguyên liệu, KHÔNG cộng thành phẩm)
+        // Fallback sang v1 nếu server chưa áp migration v2
+        try {
+          final resV1 = await _sb.rpc('complete_production_order_v1',
+              params: {'p_order_id': order.id});
+          if (resV1 is Map && resV1['success'] == true) {
+            if (resV1['already_completed'] == true) return null;
+            if (storeId != null && storeId.isNotEmpty) {
+              CoreProductRepository.notifyDataChanged(storeId);
+            }
+            final outQty = (resV1['output_qty'] as num?)?.toDouble() ?? 0;
+            if (outQty > 0) {
+              return 'Đã nhập ${fmtQty(outQty)} ${resV1['output_unit'] ?? ''} ${resV1['output_name'] ?? ''} vào kho';
+            }
+            return 'Đã trừ nguyên liệu theo công thức';
+          }
+        } catch (_) {}
         await _completeProductionOrderLegacy(order, recipe);
         return 'Máy chủ chưa cập nhật (FIX 11): chỉ trừ nguyên liệu, chưa cộng thành phẩm vào kho';
       }
       rethrow;
     }
+  }
+
+  /// Hoàn tác lệnh sản xuất đã hoàn thành (append-only, bắt buộc lý do, chỉ quản lý/chủ quán).
+  Future<int> reverseProductionOrder(String orderId, String reason) async {
+    final storeId = await _storeId();
+    final res = await _sb.rpc('reverse_production_order_v1', params: {
+      'p_order_id': orderId,
+      'p_reason': reason.trim(),
+    });
+    if (res is Map && res['success'] == true) {
+      if (storeId != null && storeId.isNotEmpty) {
+        CoreProductRepository.notifyDataChanged(storeId);
+      }
+      return (res['reversed_movements'] as num?)?.toInt() ?? 0;
+    }
+    throw Exception(
+      (res is Map ? res['message'] : null) ?? 'Không hoàn tác được lệnh sản xuất',
+    );
   }
 
   Future<void> _completeProductionOrderLegacy(
@@ -847,7 +1028,7 @@ class KhoProRepository {
     if (storeId == null) return aggregateSalesUsage(const [], const {});
     final moves = await fetchAllPages((o, e) => _sb
         .from('stock_movements')
-        .select('id, product_id, delta, created_at')
+        .select('id, product_id, delta, unit_cost_snapshot, created_at')
         .eq('store_id', storeId)
         .eq('reason', 'recipe_usage')
         .gte('created_at', from.toUtc().toIso8601String())
@@ -855,13 +1036,18 @@ class KhoProRepository {
         .order('id')
         .range(o, e));
     if (moves.isEmpty) return aggregateSalesUsage(const [], const {});
+    final costMethod = await fetchCostMethod();
     final products = await fetchAllPages((o, e) => _sb
         .from('products')
         .select('id, name, unit, cost_price_latest, cost_price, conversion_rate, conversion_unit')
         .eq('store_id', storeId)
         .order('id')
         .range(o, e));
-    return aggregateSalesUsage(moves, {for (final p in products) '${p['id']}': p});
+    return aggregateSalesUsage(
+      moves,
+      {for (final p in products) '${p['id']}': p},
+      costMethod: costMethod,
+    );
   }
 
   /// Nguyên liệu tiêu thụ trong khoảng thời gian
@@ -948,7 +1134,7 @@ class KhoProRepository {
     final now        = DateTime.now().toUtc().toIso8601String();
     final movementId = const Uuid().v4(); // FIX: lưu lại để dùng reference_id
 
-    // 1. Ghi stock_movement — delta là numeric(12,3)
+    // 1. Ghi stock_movement — delta là numeric(12,3), chụp unit_cost_snapshot
     await _sb.from('stock_movements').insert({
       'id':         movementId,
       'store_id':   storeId,
@@ -956,17 +1142,35 @@ class KhoProRepository {
       'delta':      double.parse(qty.toStringAsFixed(3)),
       'reason':     'quick_receive',
       'note':       'Nhập nhanh từ Kho CN: $productName',
+      if (unitCost > 0) 'unit_cost_snapshot': unitCost,
       'created_at': now,
     });
+
+    // Tính giá vốn bình quân gia quyền trước khi cộng tồn
+    double newAvgCost = unitCost;
+    if (unitCost > 0) {
+      try {
+        final existing = await _productRepo.getById(productId);
+        if (existing != null && existing.stockQty > 0) {
+          final oldCost = existing.costPrice > 0 ? existing.costPrice : existing.costPriceLatest;
+          if (oldCost > 0) {
+            newAvgCost = ((existing.stockQty * oldCost) + (qty * unitCost)) /
+                (existing.stockQty + qty);
+          }
+        }
+      } catch (_) {}
+    }
 
     // 2. Cộng stock_qty
     await _productRepo.updateStockQty(productId, qty);
 
-    // 3. Cập nhật cost_price_latest
+    // 3. Cập nhật cost_price (WAC) + cost_price_latest
     if (unitCost > 0) {
-      await _sb.from('products')
-          .update({'cost_price_latest': unitCost})
-          .eq('id', productId);
+      await _sb.from('products').update({
+        'cost_price': double.parse(newAvgCost.toStringAsFixed(2)),
+        'cost_price_latest': unitCost,
+      }).eq('id', productId);
+      CoreProductRepository.notifyDataChanged(storeId);
     }
 
     // 4. Finance record (silent fail)
@@ -1018,7 +1222,11 @@ class KhoProRepository {
 
   // ── Stock Count / Kiểm kê kho ─────────────────────────────────────────────
   /// Tạo phiên kiểm kê kho (draft) — trả về countId
-  Future<String> createStockCount({String? note, String? countedBy}) async {
+  Future<String> createStockCount({
+    String? note,
+    String? countedBy,
+    bool isBlind = false,
+  }) async {
     final storeId = await _storeId();
     if (storeId == null) throw Exception('Chưa chọn quán');
     final countId = const Uuid().v4();
@@ -1026,6 +1234,7 @@ class KhoProRepository {
       'id':         countId,
       'store_id':   storeId,
       'status':     'draft',
+      'is_blind':   isBlind,
       'note':       note,
       'counted_by': countedBy,
       'created_at': DateTime.now().toUtc().toIso8601String(),
@@ -1033,29 +1242,90 @@ class KhoProRepository {
     return countId;
   }
 
-  /// Lưu items kiểm kê (upsert)
+  /// Lấy phiên kiểm kê nháp mới nhất (nếu đang đếm dở) kèm danh sách dòng đã đếm.
+  Future<({StockCountRecord count, List<Map<String, dynamic>> items})?> fetchLatestDraftStockCount() async {
+    final storeId = await _storeId();
+    if (storeId == null) return null;
+    final row = await _sb
+        .from('stock_counts')
+        .select()
+        .eq('store_id', storeId)
+        .eq('status', 'draft')
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+    if (row == null) return null;
+    final count = StockCountRecord.fromMap(Map<String, dynamic>.from(row));
+    final items = await _sb
+        .from('stock_count_items')
+        .select()
+        .eq('count_id', count.id)
+        .eq('store_id', storeId);
+    return (count: count, items: List<Map<String, dynamic>>.from(items as List));
+  }
+
+  /// Huỷ phiên kiểm kê nháp đang dở.
+  Future<void> cancelStockCountDraft(String countId) async {
+    await _sb.from('stock_counts').update({'status': 'cancelled'}).eq('id', countId);
+  }
+
+  /// Lưu items kiểm kê (upsert theo count_id + product_id)
   Future<void> saveStockCountItems(
       String countId, List<Map<String, dynamic>> items) async {
     final storeId = await _storeId();
     if (storeId == null) return;
     if (items.isEmpty) return;
-    // ‼️ FIX ISSUE #9: batch upsert 1 lần thay vì N lần individual
     final rows = items.map((item) => {
       ...item,
       'count_id': countId,
       'store_id': storeId,
-      'id': item['id'] ?? const Uuid().v4(),
     }).toList();
-    await _sb.from('stock_count_items').upsert(rows);
+    await _sb
+        .from('stock_count_items')
+        .upsert(rows, onConflict: 'count_id,product_id');
   }
 
-  /// Xác nhận kiểm kê: server áp CHÊNH LỆCH (đếm - sổ sách lúc đếm) lên tồn hiện tại,
-  /// nguyên tử và idempotent (RPC `confirm_stock_count_v1`, migration FIX 10).
-  /// Trả về số sản phẩm đã điều chỉnh.
+  /// Xác nhận kiểm kê v2: chụp tiền lệch + người duyệt, trả về số dòng đổi & tổng giá trị lệch.
+  Future<({int changed, double totalVarianceValue})> confirmStockCountV2(
+    String countId, {
+    String? confirmedBy,
+  }) async {
+    final storeId = await _storeId();
+    try {
+      final res = await _sb.rpc('confirm_stock_count_v2', params: {
+        'p_count_id': countId,
+        if (confirmedBy != null && confirmedBy.trim().isNotEmpty)
+          'p_confirmed_by': confirmedBy.trim(),
+      });
+      if (res is Map && res['success'] == true) {
+        if (storeId != null && storeId.isNotEmpty) {
+          CoreProductRepository.notifyDataChanged(storeId);
+        }
+        return (
+          changed: (res['changed'] as num?)?.toInt() ?? 0,
+          totalVarianceValue: (res['total_variance_value'] as num?)?.toDouble() ?? 0,
+        );
+      }
+      final msg = (res is Map ? res['message'] : null) ?? 'Không xác nhận được kiểm kê';
+      throw Exception(msg);
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202' || e.message.contains('Could not find the function')) {
+        final c = await confirmStockCount(countId);
+        return (changed: c, totalVarianceValue: 0.0);
+      }
+      rethrow;
+    }
+  }
+
+  /// Xác nhận kiểm kê (v1 tương thích ngược).
   Future<int> confirmStockCount(String countId) async {
+    final storeId = await _storeId();
     try {
       final res = await _sb.rpc('confirm_stock_count_v1', params: {'p_count_id': countId});
       if (res is Map && res['success'] == true) {
+        if (storeId != null && storeId.isNotEmpty) {
+          CoreProductRepository.notifyDataChanged(storeId);
+        }
         return (res['changed'] as num?)?.toInt() ?? 0;
       }
       final msg = (res is Map ? res['message'] : null) ?? 'Không xác nhận được kiểm kê';
@@ -1068,6 +1338,60 @@ class KhoProRepository {
     }
   }
 
+  /// Load danh sách phiên kiểm kê dạng model chuẩn.
+  Future<List<StockCountRecord>> fetchStockCountRecords({int limit = 40}) async {
+    final storeId = await _storeId();
+    if (storeId == null) return [];
+    final rows = await _sb
+        .from('stock_counts')
+        .select()
+        .eq('store_id', storeId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return (rows as List)
+        .map((r) => StockCountRecord.fromMap(Map<String, dynamic>.from(r as Map)))
+        .toList();
+  }
+
+  /// Chi tiết từng mặt hàng trong một phiên kiểm kê lịch sử.
+  Future<List<StockCountItemDetail>> fetchStockCountItemDetails(
+    String countId,
+    Map<String, StockItem> stockById,
+  ) async {
+    final storeId = await _storeId();
+    if (storeId == null) return [];
+    final rows = await _sb
+        .from('stock_count_items')
+        .select()
+        .eq('count_id', countId)
+        .eq('store_id', storeId);
+    final list = <StockCountItemDetail>[];
+    for (final raw in (rows as List)) {
+      final r = Map<String, dynamic>.from(raw as Map);
+      final pid = (r['product_id'] ?? '').toString();
+      final s = stockById[pid];
+      final sys = (r['system_qty'] as num?)?.toDouble() ?? 0;
+      final act = (r['actual_qty'] as num?)?.toDouble() ?? 0;
+      final unitCost = (r['unit_cost_snapshot'] as num?)?.toDouble() ??
+          (s != null ? effectiveUnitCost(s.costPriceLatest, s.costPrice) : 0);
+      final varVal = (r['variance_value'] as num?)?.toDouble() ?? ((act - sys) * unitCost);
+      list.add(StockCountItemDetail(
+        id: (r['id'] ?? '').toString(),
+        productId: pid,
+        productName: s?.name ?? '(Sản phẩm đã xoá)',
+        unit: s?.unit ?? '',
+        conversionRate: s?.conversionRate ?? 0,
+        conversionUnit: s?.conversionUnit ?? '',
+        systemQty: sys,
+        actualQty: act,
+        unitCostSnapshot: unitCost,
+        varianceValue: varVal,
+      ));
+    }
+    list.sort((a, b) => b.varianceValue.abs().compareTo(a.varianceValue.abs()));
+    return list;
+  }
+
   /// Ghi hao hụt (đổ bỏ, hết hạn, hư hỏng...) — trừ kho nguyên tử qua RPC `record_stock_waste_v1`.
   /// [qty] tính theo đơn vị kho của sản phẩm. Trả về tồn mới.
   Future<double> recordStockWaste({
@@ -1076,6 +1400,7 @@ class KhoProRepository {
     required String reason,
     String? note,
   }) async {
+    final storeId = await _storeId();
     try {
       final res = await _sb.rpc('record_stock_waste_v1', params: {
         'p_product_id': productId,
@@ -1084,6 +1409,9 @@ class KhoProRepository {
         'p_note': note,
       });
       if (res is Map && res['success'] == true) {
+        if (storeId != null && storeId.isNotEmpty) {
+          CoreProductRepository.notifyDataChanged(storeId);
+        }
         return (res['new_stock'] as num?)?.toDouble() ?? 0;
       }
       throw Exception((res is Map ? res['message'] : null) ?? 'Không ghi được hao hụt');
@@ -1121,17 +1449,282 @@ class KhoProRepository {
         .limit(20);
     return List<Map<String, dynamic>>.from(rows);
   }
+
+  // ── Phương pháp tính giá vốn (latest vs wac) ──────────────────────────────
+  Future<String> fetchCostMethod() async {
+    final storeId = await _storeId();
+    if (storeId == null) return 'latest';
+    try {
+      final row = await _sb
+          .from('app_settings')
+          .select('value')
+          .eq('store_id', storeId)
+          .eq('key', 'kho_cost_method')
+          .maybeSingle();
+      final val = (row?['value'] as String?)?.trim().toLowerCase();
+      return val == 'wac' ? 'wac' : 'latest';
+    } catch (_) {
+      return 'latest';
+    }
+  }
+
+  Future<void> setCostMethod(String method) async {
+    final storeId = await _storeId();
+    if (storeId == null) throw Exception('Chưa chọn quán');
+    final norm = method == 'wac' ? 'wac' : 'latest';
+    await _sb.from('app_settings').upsert(
+      {'store_id': storeId, 'key': 'kho_cost_method', 'value': norm},
+      onConflict: 'store_id,key',
+    );
+  }
+
+  // ── Cập nhật định mức tồn (min_stock, par_stock, shelf_life_hours) ────────
+  Future<void> updateProductStockSettings({
+    required String productId,
+    double? minStock,
+    double? parStock,
+    double? shelfLifeHours,
+    bool updateShelfLife = false,
+  }) async {
+    final storeId = await _storeId();
+    if (storeId == null) throw Exception('Chưa chọn quán');
+    final payload = <String, dynamic>{
+      'updated_at': DateTime.now().millisecondsSinceEpoch,
+    };
+    if (minStock != null) payload['min_stock'] = minStock;
+    if (parStock != null) payload['par_stock'] = parStock;
+    if (updateShelfLife || shelfLifeHours != null) {
+      payload['shelf_life_hours'] = shelfLifeHours;
+    }
+    await _sb
+        .from('products')
+        .update(payload)
+        .eq('id', productId)
+        .eq('store_id', storeId);
+    CoreProductRepository.notifyDataChanged(storeId);
+  }
+
+  // ── Tạo nhanh Bán thành phẩm ngay từ form Công thức ───────────────────────
+  Future<String> createSemiFinishedProduct({
+    required String name,
+    required String unit,
+    double? shelfLifeHours,
+    double minStock = 0,
+    double parStock = 0,
+  }) async {
+    final storeId = await _storeId();
+    if (storeId == null) throw Exception('Chưa chọn quán');
+    final id = _uuid.v4();
+    await _sb.from('products').insert({
+      'id': id,
+      'store_id': storeId,
+      'name': name.trim(),
+      'category': 'Bán thành phẩm',
+      'unit': unit.trim().isEmpty ? 'ml' : unit.trim(),
+      'product_type': 'semi_finished',
+      'sell_price': 0,
+      'cost_price': 0,
+      'cost_price_latest': 0,
+      'stock_qty': 0,
+      'min_stock': minStock,
+      'par_stock': parStock,
+      if (shelfLifeHours != null) 'shelf_life_hours': shelfLifeHours,
+      'is_available': true,
+      'is_active': true,
+      'is_deleted': false,
+      'updated_at': DateTime.now().millisecondsSinceEpoch,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    CoreProductRepository.notifyDataChanged(storeId);
+    return id;
+  }
+
+  // ── Định lượng theo Modifier (Size M/L, Thêm shot...) ────────────────────
+  Future<List<ProductModifierRecipeRule>> fetchProductModifiers(String productId) async {
+    final storeId = await _storeId();
+    if (storeId == null) return [];
+    final rows = await _sb
+        .from('product_modifiers')
+        .select()
+        .eq('store_id', storeId)
+        .eq('product_id', productId)
+        .eq('is_active', true)
+        .order('group_name')
+        .order('sort_order');
+    return (rows as List)
+        .map((r) => ProductModifierRecipeRule.fromMap(Map<String, dynamic>.from(r as Map)))
+        .toList();
+  }
+
+  Future<void> updateModifierRecipeRule({
+    required String modifierId,
+    double? recipeMultiplier,
+    String? extraIngredientId,
+    double? extraIngredientQty,
+    String? extraIngredientUnit,
+  }) async {
+    final storeId = await _storeId();
+    if (storeId == null) throw Exception('Chưa chọn quán');
+    await _sb
+        .from('product_modifiers')
+        .update({
+          'recipe_multiplier': recipeMultiplier,
+          'extra_ingredient_id': extraIngredientId,
+          'extra_ingredient_qty': extraIngredientQty,
+          'extra_ingredient_unit': extraIngredientUnit,
+        })
+        .eq('id', modifierId)
+        .eq('store_id', storeId);
+  }
+
+  // ── Báo cáo Đối soát Lý thuyết vs Thực tế + Hao hụt + % Food Cost ────────
+  Future<VarianceReportModel> fetchVarianceReport({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    await _storeId();
+    final fromUtc = DateTime(from.year, from.month, from.day).toUtc().toIso8601String();
+    final toUtc = DateTime(to.year, to.month, to.day + 1).toUtc().toIso8601String();
+    final res = await _sb.rpc('kho_pro_variance_report_v1', params: {
+      'p_from': fromUtc,
+      'p_to': toUtc,
+    });
+    if (res is Map && res['success'] == true) {
+      return VarianceReportModel.fromMap(Map<String, dynamic>.from(res));
+    }
+    return VarianceReportModel.empty;
+  }
+
+  // ── Báo cáo Menu Engineering (Ma trận 4 nhóm F&B) ─────────────────────────
+  Future<MenuEngineeringReport> fetchMenuEngineering({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    await _storeId();
+    final fromUtc = DateTime(from.year, from.month, from.day).toUtc().toIso8601String();
+    final toUtc = DateTime(to.year, to.month, to.day + 1).toUtc().toIso8601String();
+    final res = await _sb.rpc('kho_pro_menu_engineering_v1', params: {
+      'p_from': fromUtc,
+      'p_to': toUtc,
+    });
+    if (res is Map && res['success'] == true) {
+      return MenuEngineeringReport.fromMap(Map<String, dynamic>.from(res));
+    }
+    return MenuEngineeringReport.empty;
+  }
+
+  // ── Danh sách lô sắp hết hạn / quá hạn (HSD / FEFO) ──────────────────────
+  Future<List<ExpiringBatchItem>> fetchExpiringBatches({int daysAhead = 7}) async {
+    try {
+      await _storeId();
+      final res = await _sb.rpc('kho_pro_expiring_batches_v1', params: {
+        'p_days_ahead': daysAhead,
+      });
+      if (res is Map && res['success'] == true) {
+        return [
+          for (final x in (res['items'] as List? ?? const []))
+            ExpiringBatchItem.fromMap(Map<String, dynamic>.from(x as Map)),
+        ];
+      }
+      return const [];
+    } catch (e) {
+      debugPrint('[KhoPro] fetchExpiringBatches error: $e');
+      return const [];
+    }
+  }
+
+  // ── Tiêu thụ 7 ngày gần nhất theo sản phẩm (tính Days of Supply) ─────────
+  Future<Map<String, double>> fetchUsage7DaysByProduct() async {
+    final storeId = await _storeId();
+    if (storeId == null) return const {};
+    final from = DateTime.now().subtract(const Duration(days: 7)).toUtc().toIso8601String();
+    final rows = await fetchAllPages((o, e) => _sb
+        .from('stock_movements')
+        .select('id, product_id, delta')
+        .eq('store_id', storeId)
+        .inFilter('reason', ['recipe_usage', 'production', 'sale'])
+        .gte('created_at', from)
+        .order('id')
+        .range(o, e));
+    final map = <String, double>{};
+    for (final r in rows) {
+      final d = (r['delta'] as num?)?.toDouble() ?? 0;
+      if (d >= 0) continue;
+      final pid = (r['product_id'] ?? '').toString();
+      if (pid.isEmpty) continue;
+      map[pid] = (map[pid] ?? 0) + d.abs();
+    }
+    return map;
+  }
+
+  // ── Chuyển kho nội bộ giữa chi nhánh cùng Chủ quán ────────────────────────
+  Future<({String transferNumber, int itemCount, double totalValue})> transferStockToStore({
+    required String toStoreId,
+    required List<({String productId, double quantity})> items,
+    String? note,
+  }) async {
+    final storeId = await _storeId();
+    final res = await _sb.rpc('kho_pro_transfer_stock_v1', params: {
+      'p_to_store_id': toStoreId,
+      'p_items': [
+        for (final i in items) {'product_id': i.productId, 'quantity': i.quantity},
+      ],
+      if (note != null && note.trim().isNotEmpty) 'p_note': note.trim(),
+    });
+    if (res is Map && res['success'] == true) {
+      if (storeId != null && storeId.isNotEmpty) {
+        CoreProductRepository.notifyDataChanged(storeId);
+      }
+      return (
+        transferNumber: (res['transfer_number'] ?? '').toString(),
+        itemCount: (res['item_count'] as num?)?.toInt() ?? 0,
+        totalValue: (res['total_value'] as num?)?.toDouble() ?? 0,
+      );
+    }
+    throw Exception(
+      (res is Map ? res['message'] : null) ?? 'Không chuyển kho được',
+    );
+  }
+
+  Future<List<StockTransferRecord>> fetchStockTransfers({int limit = 30}) async {
+    final storeId = await _storeId();
+    if (storeId == null) return [];
+    final rows = await _sb
+        .from('stock_transfers')
+        .select()
+        .or('from_store_id.eq.$storeId,to_store_id.eq.$storeId')
+        .order('created_at', ascending: false)
+        .limit(limit);
+    final list = List<Map<String, dynamic>>.from(rows as List);
+    if (list.isEmpty) return [];
+    final ids = list.map((e) => e['id'] as String).toList();
+    final itemRows = await _sb
+        .from('stock_transfer_items')
+        .select()
+        .inFilter('transfer_id', ids);
+    final byTid = <String, List<StockTransferItemRecord>>{};
+    for (final raw in (itemRows as List)) {
+      final r = Map<String, dynamic>.from(raw as Map);
+      final tid = (r['transfer_id'] ?? '').toString();
+      byTid.putIfAbsent(tid, () => []).add(StockTransferItemRecord.fromMap(r));
+    }
+    return list
+        .map((r) => StockTransferRecord.fromMap(r, items: byTid[r['id']] ?? const []))
+        .toList();
+  }
 }
 
 /// Nguyên liệu bị trừ khi bán: giá vốn theo ngày (yyyy-mm-dd) và từng nguyên liệu (cùng khoá với
 /// getIngredientConsumption, thêm quy cách để ghi số như kho), xếp theo tiền giảm dần.
 typedef SalesUsage = ({Map<String, double> costByDate, List<Map<String, dynamic>> ingredients});
 
-/// Gom phiếu kho 'recipe_usage' ([moves]: product_id, delta âm, created_at). [products]: id → name, unit,
-/// cost_price_latest, cost_price, conversion_rate, conversion_unit. Giá vốn = số lượng × giá vốn HIỆN TẠI
-/// (phiếu kho không lưu giá lúc bán) nên chỉ gần đúng khi giá nhập đã đổi.
+/// Gom phiếu kho 'recipe_usage' ([moves]: product_id, delta âm, unit_cost_snapshot, created_at).
+/// Ưu tiên [unit_cost_snapshot] chụp lúc bán; phiếu cũ chưa có thì fallback giá vốn hiện tại.
 SalesUsage aggregateSalesUsage(
-    List<Map<String, dynamic>> moves, Map<String, Map<String, dynamic>> products) {
+  List<Map<String, dynamic>> moves,
+  Map<String, Map<String, dynamic>> products, {
+  String costMethod = 'latest',
+}) {
   final costByDate = <String, double>{};
   final agg = <String, Map<String, dynamic>>{};
   for (final m in moves) {
@@ -1139,8 +1732,15 @@ SalesUsage aggregateSalesUsage(
     if (qty <= 0) continue;
     final id = '${m['product_id']}';
     final p = products[id];
-    final cost = qty *
-        effectiveUnitCost((p?['cost_price_latest'] as num?) ?? 0, (p?['cost_price'] as num?) ?? 0);
+    final snapCost = (m['unit_cost_snapshot'] as num?)?.toDouble() ?? 0;
+    final unitCost = snapCost > 0
+        ? snapCost
+        : effectiveUnitCost(
+            (p?['cost_price_latest'] as num?) ?? 0,
+            (p?['cost_price'] as num?) ?? 0,
+            method: costMethod,
+          );
+    final cost = qty * unitCost;
     final date = ymd(parseServerTime(m['created_at'] as String?) ?? DateTime.now());
     costByDate[date] = (costByDate[date] ?? 0) + cost;
     final a = agg.putIfAbsent(id, () => {

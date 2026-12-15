@@ -12,8 +12,44 @@ STORES = [dict(id=f"s{i}", name=f"Quán {n}", store_code=f"Q{i:03}", plan="trial
    for i,n in enumerate(["Bún Nhà Làm","Cà Phê Gió","Trà Sữa Mây","Phở Hà","Cơm Tấm 79","Quán Thử Demo","Bánh Mì Cô Ba"])]
 # Gói (đợt 1): s1 Pro sắp hết, s2 đang khoá, s3 sắp hết dùng thử, còn lại hết dùng thử
 for r in STORES: r.update(plan='free', plan_ends_at=None, owner_phone='+84901234567')
-for i, r in enumerate(STORES): r.update(owner_user_id='own1' if i in (0, 1, 2) else f'own{i}', owner_store_count=3 if i in (0, 1, 2) else 1, owner_name='Chủ <b>nhiều quán</b>' if i in (0, 1, 2) else r['owner_name'])
+for i, r in enumerate(STORES):
+    r.update(
+        owner_user_id='own1' if i in (0, 1, 2) else f'own{i}',
+        owner_store_count=3 if i in (0, 1, 2) else 1,
+        owner_name='Chủ <b>nhiều quán</b>' if i in (0, 1, 2) else r['owner_name'],
+        owner_phone=f'+849012345{60+i:02d}',
+        signup_source=['facebook', 'friend', 'google', 'sales', 'other', None, 'friend'][i % 7],
+        orders_prev7=max(0, 32 - i * 4),
+        revenue_7d=max(0, (40 - i * 7) * 320_000),
+        revenue_30d=max(0, (120 - i * 15) * 380_000),
+        errors_7d=(3 if i == 0 else 1 if i == 3 else 0),
+        app_platform=['android', 'web', 'ios', 'windows', 'android', 'web', None][i % 7],
+        app_version=['1.0.9', '1.0.9', '1.0.8', '1.0.7', '1.0.9', '1.0.6', None][i % 7],
+        app_build=[39, 39, 38, 35, 39, 24, None][i % 7],
+        last_heartbeat_at=(iso(0, i + 1) if i < 6 else None),
+    )
 STORES[1].update(plan='pro', status='active', plan_ends_at=iso(-5)); STORES[2].update(status='locked'); STORES[3].update(trial_ends_at=iso(-2))
+VERSIONS = [
+    dict(id='v1', platform='android', version_name='1.0.9', build_number=39, download_url='https://quannho.lpm.vn/QuanNhoPOS-latest.apk', changelog='Tự cắt ca chấm công + ổn định bếp', is_force_update=False, created_at=iso(0, 4)),
+    dict(id='v2', platform='ios', version_name='1.0.9', build_number=39, download_url='https://apps.apple.com/app/id6795376140', changelog='Ready for Sale trên App Store', is_force_update=False, created_at=iso(1)),
+    dict(id='v3', platform='windows', version_name='1.0.8', build_number=38, download_url='https://quannho.lpm.vn/QuanNhoPOS-latest.exe', changelog='Cải thiện in bill LAN & tem ly', is_force_update=True, created_at=iso(5)),
+]
+ANNOUNCEMENTS = [
+    dict(id='an1', title='Bảo trì nâng cấp CSDL 23:00 hôm nay', body='Hệ thống bảo trì dự kiến 5 phút lúc 23:00. Các quán chủ động chốt đơn trước giờ này.', severity='warn', target_platforms=['web','android','ios','windows','macos'], is_active=True, starts_at=None, ends_at=None, created_at=iso(0, 2), updated_at=iso(0, 2), author='Giang'),
+]
+AUDIT_EXTRA = [
+    dict(kind='platform', created_at=iso(0, 1), actor='Giang', action='app_version_upsert', target_name='app_versions', target_id='v1', note='', meta=dict(version='1.0.9')),
+    dict(kind='store', created_at=iso(0, 5), actor='Giang', action='extend_trial', target_name='Quán Bún Nhà Làm', target_id='s0', note='Chăm sóc cuối năm', meta=dict(days=14)),
+    dict(kind='support', created_at=iso(1), actor='Giang', action='temp_password', target_name='Chủ Bún Nhà Làm', target_id='u1', note='Xác minh 3 bước qua hotline', meta=dict(by_admin=True)),
+]
+CACHE_LIST = [
+    dict(id='c1', kind='guide', chunk_ids=['quan-ly-ban#tach-bill'], questions=['in tạm tính ở đâu', 'cách in phiếu tạm tính'], answer='Dạ {goi} ơi, mở bàn rồi bấm "In tạm tính".', status='approved', hits=12, ups=3, downs=0, note='mẫu', updated_at=iso(1)),
+    dict(id='c2', kind='advice', chunk_ids=[], questions=['làm sao tăng khách buổi sáng'], answer='1. Tạo combo sáng nhanh…', status='retired', hits=2, ups=0, downs=2, note='tự gỡ', updated_at=iso(2)),
+]
+CHANGELOG_LIST = [
+    dict(applied_at=iso(0, 2), version='lần 251', title='Bỏ ngày 0 đơn theo thứ + hạn mức 3 tầng', detail='CHỈ ĐỌC, tách rõ trần ngày / tháng / hệ thống', checks='48/48 PASS'),
+    dict(applied_at=iso(1), version='v1', title='Boom AI v1', detail='GPT trả lời theo hướng dẫn', checks='24/24 PASS'),
+]
 NOTES = {'s0': [dict(id=1, body='Đã gọi, chủ cần hướng dẫn in bill <script>alert(1)</script>', follow_up_on=now.date().isoformat(), done_at=None, created_at=iso(1), author='Giang')]}
 ACTIONS = {}
 SETTINGS = {'plan_contact': 'Gọi / Zalo 0900 000 000'}
@@ -127,19 +163,140 @@ class H(http.server.SimpleHTTPRequestHandler):
             return s.send_json(200, dict(ok=True,total=179,test_stores=1,new_today=3,new_7d=21,new_30d=166,active_7d=8,active_30d=49,sleeping=12,never_sold=118,
                new_by_day=[dict(day=(now-datetime.timedelta(days=59-i)).date().isoformat(), n=random.randint(0,12)) for i in range(60)],
                active_by_week=[dict(week_start=(now-datetime.timedelta(weeks=11-i)).date().isoformat(), n=random.randint(2,30)) for i in range(12)]))
-        if p.endswith('/admin_store_list_v2'):
-            rows=[r for r in STORES if body.get('p_filter')=='test' and r['is_test'] or body.get('p_filter')!='test' and not r['is_test']]
-            if body.get('p_owner'): rows=[r for r in rows if r['owner_user_id']==body['p_owner']]
-            q=(body.get('p_search') or '').lower()
-            if q: rows=[r for r in rows if q in r['name'].lower() or q in r['store_code'].lower() or q in (r['owner_name'] or '').lower()]
-            f=body.get('p_sort') or 'default'
-            if f not in ('default','orders_7d','orders_30d','last_order_at','created_at','menu_items','name') or body.get('p_dir','desc') not in ('asc','desc'):
-                return s.send_json(200, dict(ok=False,error='BAD_SORT'))
-            f='orders_7d' if f=='default' else f
-            rows=sorted(rows, key=lambda r: (r.get(f) is None, r.get(f) or 0), reverse=False)
-            if body.get('p_dir','desc')=='desc': rows=sorted(rows, key=lambda r: (r.get(f) is not None, r.get(f) or 0), reverse=True)
-            off=body.get('p_offset',0); lim=body.get('p_limit',50)
-            return s.send_json(200, dict(ok=True,total=len(rows),rows=rows[off:off+lim]))
+        if p.endswith('/admin_store_list_v2') or p.endswith('/admin_store_list_v3'):
+            incl = bool(body.get('p_include_test'))
+            base_rows = list(STORES)
+            if body.get('p_owner'): base_rows = [r for r in base_rows if r['owner_user_id'] == body['p_owner']]
+            def enrich(r):
+                fu = min((n['follow_up_on'] for n in NOTES.get(r['id'], []) if n['follow_up_on'] and not n['done_at']), default=None)
+                return dict(r, notice=notice(r), next_follow_up=fu, last_note=(NOTES.get(r['id']) or [{}])[0].get('body'))
+            erows = [enrich(r) for r in base_rows]
+            vis = [r for r in erows if incl or not r['is_test']]
+            counts = dict(
+                all=len(vis),
+                active=sum(1 for r in vis if r['orders_7d'] > 0),
+                new7=sum(1 for r in vis if r['created_at'] >= iso(7)),
+                sleeping=sum(1 for r in vis if r['last_order_at'] and r['orders_30d'] == 0),
+                never=sum(1 for r in vis if not r['last_order_at']),
+                test=sum(1 for r in erows if r['is_test']),
+            )
+            flt = body.get('p_filter') or 'all'
+            rows = [r for r in erows if (flt == 'test' and r['is_test']) or (flt != 'test' and (incl or not r['is_test']) and (
+                flt == 'all' or (flt == 'active' and r['orders_7d'] > 0) or (flt == 'new7' and r['created_at'] >= iso(7))
+                or (flt == 'sleeping' and r['last_order_at'] and r['orders_30d'] == 0) or (flt == 'never' and not r['last_order_at'])))]
+            pf = body.get('p_plan_filter') or 'all'
+            if pf == 'pro': rows = [r for r in rows if r['plan'] == 'pro']
+            elif pf == 'trial_ok': rows = [r for r in rows if r['plan'] != 'pro' and r['status'] != 'locked' and not r['notice']]
+            elif pf == 'trial_ending': rows = [r for r in rows if r['notice'] == 'trial_ending']
+            elif pf == 'trial_expired': rows = [r for r in rows if r['notice'] == 'trial_expired']
+            elif pf == 'pro_due': rows = [r for r in rows if r['notice'] in ('pro_ending', 'pro_expired')]
+            elif pf == 'locked': rows = [r for r in rows if r['status'] == 'locked']
+            elif pf == 'has_errors': rows = [r for r in rows if r['errors_7d'] > 0]
+            elif pf == 'follow_up': rows = [r for r in rows if r['next_follow_up']]
+            sf = body.get('p_source_filter') or 'all'
+            if sf == 'unknown': rows = [r for r in rows if not r.get('signup_source')]
+            elif sf != 'all': rows = [r for r in rows if r.get('signup_source') == sf]
+            q = (body.get('p_search') or '').lower()
+            if q:
+                qdig = ''.join(c for c in q if c.isdigit())[-9:]
+                rows = [r for r in rows if q in r['name'].lower() or q in r['store_code'].lower()
+                        or q in (r['owner_name'] or '').lower() or q in (r.get('owner_phone') or '').lower()
+                        or (len(qdig) >= 4 and qdig in ''.join(c for c in (r.get('owner_phone') or '') if c.isdigit()))]
+            f = body.get('p_sort') or 'default'
+            f = 'orders_7d' if f == 'default' else f
+            rev = body.get('p_dir', 'desc') == 'desc'
+            rows = sorted(rows, key=lambda r: (r.get(f) is not None, (r.get(f) or '') if f == 'name' else (r.get(f) or 0)), reverse=rev)
+            off = body.get('p_offset', 0); lim = body.get('p_limit', 30)
+            return s.send_json(200, dict(ok=True, counts=counts, total=len(rows), rows=rows[off:off+lim]))
+        if p.endswith('/admin_stores_bulk_test_v1'):
+            ids = set(body.get('p_stores') or []); flag = bool(body.get('p_is_test')); ch = 0
+            for r in STORES:
+                if r['id'] in ids and r['is_test'] != flag: r['is_test'] = flag; ch += 1
+            return s.send_json(200, dict(ok=True, requested=len(ids), changed=ch))
+        if p.endswith('/admin_stores_bulk_extend_trial_v1'):
+            ids = set(body.get('p_stores') or []); days = int(body.get('p_days') or 14); upd = 0; skip = 0
+            for r in STORES:
+                if r['id'] in ids:
+                    if r['plan'] == 'pro': skip += 1
+                    else:
+                        base = max(datetime.datetime.fromisoformat(r['trial_ends_at']), datetime.datetime.now(datetime.timezone.utc))
+                        r['trial_ends_at'] = (base + datetime.timedelta(days=days)).isoformat(); upd += 1
+            return s.send_json(200, dict(ok=True, updated=upd, skipped_pro=skip))
+        if p.endswith('/admin_error_drilldown_v1'):
+            tag = body.get('p_tag') or 'uncaught'
+            return s.send_json(200, dict(ok=True, tag=tag, days=7, total_errors=9,
+                stores=[dict(store_id='s0', store_name='Quán Bún Nhà Làm', store_code='Q000', error_count=6, devices=2, last_at=iso(0, 1), sample='Không kết nối máy in IP 192.168.1.99 ***'),
+                        dict(store_id='s3', store_name='Quán Phở Hà', store_code='Q003', error_count=3, devices=1, last_at=iso(0, 4), sample='Timeout đồng bộ phiếu bếp')],
+                recent=[dict(store_id='s0', store_name='Quán Bún Nhà Làm', store_code='Q000', staff_name='Lan', device_id='4784', created_at=iso(0, 1), message='Không kết nối máy in IP 192.168.1.99 ***')]))
+        if p.endswith('/admin_owners_list_v1'):
+            incl = bool(body.get('p_include_test')); only_m = bool(body.get('p_only_multi'))
+            q = (body.get('p_search') or '').lower()
+            by_o = {}
+            for r in STORES:
+                if not incl and r['is_test']: continue
+                g = by_o.setdefault(r['owner_user_id'], dict(owner_id=r['owner_user_id'], name=r['owner_name'], phone=r['owner_phone'], created_at=iso(60),
+                    store_count=0, active_stores=0, pro_stores=0, locked_stores=0, orders_7d=0, orders_30d=0, revenue_30d=0, last_order_at=None, stores=[]))
+                g['store_count'] += 1; g['active_stores'] += 1 if r['orders_7d'] > 0 else 0
+                g['pro_stores'] += 1 if r['plan'] == 'pro' else 0; g['locked_stores'] += 1 if r['status'] == 'locked' else 0
+                g['orders_7d'] += r['orders_7d']; g['orders_30d'] += r['orders_30d']; g['revenue_30d'] += r['revenue_30d']
+                if r['last_order_at'] and (not g['last_order_at'] or r['last_order_at'] > g['last_order_at']): g['last_order_at'] = r['last_order_at']
+                g['stores'].append(dict(id=r['id'], name=r['name'], code=r['store_code'], plan=r['plan'], status=r['status'], orders_7d=r['orders_7d']))
+            all_o = list(by_o.values())
+            multi_total = sum(1 for x in all_o if x['store_count'] >= 2)
+            rows = [x for x in all_o if (not only_m or x['store_count'] >= 2) and (not q or q in x['name'].lower() or q in (x['phone'] or '').lower())]
+            rows.sort(key=lambda x: (-x['revenue_30d'], -x['store_count']))
+            return s.send_json(200, dict(ok=True, total=len(rows), multi_total=multi_total, rows=rows))
+        if p.endswith('/admin_app_versions_list_v1'): return s.send_json(200, dict(ok=True, rows=VERSIONS))
+        if p.endswith('/admin_app_version_upsert_v1'):
+            vid = body.get('p_id')
+            item = dict(id=vid or f'v{random.randint(10,999)}', platform=body['p_platform'], version_name=body['p_version_name'],
+                        build_number=int(body['p_build_number']), download_url=body.get('p_download_url'), changelog=body.get('p_changelog'),
+                        is_force_update=bool(body.get('p_is_force_update')), created_at=iso(0))
+            VERSIONS[:] = [x for x in VERSIONS if x['id'] != item['id']]
+            VERSIONS.insert(0, item)
+            return s.send_json(200, dict(ok=True, id=item['id']))
+        if p.endswith('/admin_app_version_delete_v1'):
+            VERSIONS[:] = [x for x in VERSIONS if x['id'] != body.get('p_id')]
+            return s.send_json(200, dict(ok=True))
+        if p.endswith('/admin_announcements_list_v1'): return s.send_json(200, dict(ok=True, rows=ANNOUNCEMENTS))
+        if p.endswith('/admin_announcement_upsert_v1'):
+            aid = body.get('p_id')
+            item = dict(id=aid or f'an{random.randint(10,999)}', title=body['p_title'], body=body['p_body'], severity=body.get('p_severity','info'),
+                        target_platforms=['web','android','ios','windows','macos'], is_active=bool(body.get('p_is_active', True)),
+                        created_at=iso(0), updated_at=iso(0), author='Giang')
+            ANNOUNCEMENTS[:] = [x for x in ANNOUNCEMENTS if x['id'] != item['id']]
+            ANNOUNCEMENTS.insert(0, item)
+            return s.send_json(200, dict(ok=True, id=item['id']))
+        if p.endswith('/admin_announcement_toggle_v1'):
+            for a_ in ANNOUNCEMENTS:
+                if a_['id'] == body.get('p_id'): a_['is_active'] = bool(body.get('p_is_active')); a_['updated_at'] = iso(0)
+            return s.send_json(200, dict(ok=True))
+        if p.endswith('/admin_boom_cache_upsert_v1'):
+            cid = body.get('p_id')
+            item = dict(id=cid or f'c{random.randint(10,999)}', kind=body.get('p_kind','advice'), chunk_ids=body.get('p_chunk_ids') or [],
+                        questions=body.get('p_questions') or [], answer=body.get('p_answer',''), status=body.get('p_status','approved'),
+                        hits=0, ups=0, downs=0, note=body.get('p_note'), updated_at=iso(0))
+            CACHE_LIST[:] = [x for x in CACHE_LIST if x['id'] != item['id']]
+            CACHE_LIST.insert(0, item)
+            return s.send_json(200, dict(ok=True, id=item['id']))
+        if p.endswith('/admin_boom_changelog_add_v1'):
+            CHANGELOG_LIST.insert(0, dict(applied_at=iso(0), version=body.get('p_version'), title=body.get('p_title'), detail=body.get('p_detail'), checks=body.get('p_checks')))
+            return s.send_json(200, dict(ok=True, id=len(CHANGELOG_LIST)))
+        if p.endswith('/admin_boom_quotas_v1'):
+            return s.send_json(200, dict(ok=True, days=30, global_today_usd=0.0185, global_month_usd=0.4210, global_month_turns=412, memory_stores=4,
+                stores=[dict(store_id='s0', store_name='Quán Bún Nhà Làm', store_code='Q000', turns_today=8, cost_today_usd=0.0112, turns_month=180, cost_month_usd=0.2310, turns_range=180, cost_range_usd=0.2310, budget_hits=1),
+                        dict(store_id='s1', store_name='Quán Cà Phê Gió', store_code='Q001', turns_today=4, cost_today_usd=0.0073, turns_month=95, cost_month_usd=0.1120, turns_range=95, cost_range_usd=0.1120, budget_hits=0)]))
+        if p.endswith('/admin_system_overview_v1'):
+            return s.send_json(200, dict(ok=True,
+                admins=[dict(id='adm1', username='pachiabun', display_name='Giang', disabled=False, last_login_at=iso(0, 1), created_at=iso(60), updated_at=iso(10))],
+                qr_locked=[dict(store_id='s2', store_name='Quán Trà Sữa Mây', store_code='Q002', type='TABLE_SHARED', locked_at=iso(0, 2), locked_reason='flood')]))
+        if p.endswith('/admin_audit_feed_v1'):
+            k = body.get('p_kind') or 'all'
+            rows = [x for x in AUDIT_EXTRA if k == 'all' or x['kind'] == k]
+            return s.send_json(200, dict(ok=True, total=len(rows), rows=rows))
+        if p.endswith('/admin_change_my_password_v1'):
+            if body.get('p_old_password') != 'dung': return s.send_json(200, dict(ok=False, error='WRONG_PASSWORD'))
+            return s.send_json(200, dict(ok=True))
         if p.endswith('/admin_growth_v1'): return s.send_json(200, growth())
         if p.endswith('/admin_app_health_v1'): return s.send_json(200, health())
         if p.endswith('/admin_care_v1'): return s.send_json(200, care())
@@ -148,18 +305,22 @@ class H(http.server.SimpleHTTPRequestHandler):
             SUGG[:] = [g for g in SUGG if g['id'] != body.get('p_store')]
             return s.send_json(200, dict(ok=True))
         st = next((r for r in STORES if r['id']==body.get('p_store')), None)
-        if p.endswith('/admin_store_detail_v1'):
+        if p.endswith('/admin_store_detail_v1') or p.endswith('/admin_store_detail_v2'):
             if not st: return s.send_json(200, dict(ok=False, error='NOT_FOUND'))
             return s.send_json(200, dict(ok=True, store=dict(st, notice=notice(st)), owner=dict(name=st['owner_name'], phone=st['owner_phone'], since=iso(90)),
-               modules=['pos','table','kitchen','bill_printer','report','lạ<b>x</b>'],
+               modules=['pos','table','kitchen','bill_printer','report','tinh_gio','lạ<b>x</b>'],
                accounts=[dict(name=st['owner_name'],phone=st['owner_phone'],role='owner',is_owner=True,joined=iso(30)),dict(name='Thu ngân <i>Lan</i>',phone='+84912345678',role='cashier',is_owner=False,joined=iso(10))],
                pin_staff=dict(active=4,total=6), menu_items=st['menu_items'],
-               sales=dict(revenue_7d=12500000,revenue_30d=48200000,orders_7d=st['orders_7d'],orders_30d=st['orders_30d'],last_order_at=st['last_order_at']),
-               sales_by_day=[dict(day=(now-datetime.timedelta(days=29-i)).date().isoformat(), orders=(o:=random.randint(0,20)), revenue=o*85000) for i in range(30)],
+               sales=dict(revenue_7d=st['revenue_7d'],revenue_30d=st['revenue_30d'],orders_7d=st['orders_7d'],orders_prev7=st['orders_prev7'],orders_30d=st['orders_30d'],revenue_prev7=9200000,last_order_at=st['last_order_at']),
+               sales_by_day=[dict(day=(now-datetime.timedelta(days=29-i)).date().isoformat(), orders=(o:=random.randint(0,20)), revenue=o*210000) for i in range(30)],
                devices=[dict(device='47844552-4b5d-4930-820c-c70a3a9c1185',last_seen=iso(0,1),staff='Lan',logs=812,errors=3),dict(device='2d881c6a-6044-477b-8af8-0113b2e74ec6',last_seen=iso(2),staff=None,logs=40,errors=0)],
+               heartbeats=[dict(device_id='47844552-4b5d-4930',platform='android',app_version='1.0.9',build=39,last_seen=iso(0,1)),dict(device_id='2d881c6a-6044-477b',platform='web',app_version='1.0.9',build=39,last_seen=iso(1))],
+               qr_channels=[dict(type='TABLE_SHARED',name='QR Bàn chung',is_active=True,locked_at=None,locked_reason=None),dict(type='COUNTER_TAKEAWAY',name='QR Mang đi',is_active=False,locked_at=(iso(0,2) if st['id']=='s2' else None),locked_reason=('flood' if st['id']=='s2' else None))],
+               boom_memory=dict(profile=dict(loai_quan='Quán bún & cafe sáng',khach_chinh='Văn phòng & học sinh',gio_mo='06:00–21:00',muc_tieu='Tăng doanh thu buổi trưa',tat=False),notes_active=2,notes=[dict(noi_dung='Đông khách nhất 7h–9h sáng',loai='su_that',nguon='chu_quan_noi',trang_thai='xac_nhan')]),
+               billing_orders=[o for o in BILL['orders'] if o['store_id']==st['id']],
                sessions=dict(active=2, recent=[dict(at=iso(1),last_used=iso(0,2),user='Lan',label=None,live=True),dict(at=iso(9),last_used=iso(8),user=st['owner_name'],label=None,live=False)]),
                errors=[dict(at=iso(0,3),tag='ban_screen',message='Thêm món thất bại: <img src=x onerror=alert(2)>\nSESSION_NOT_OPEN',staff='Lan',device='4784')],
-               errors_14d=1, boom=dict(turns_30d=19,cost_usd_30d=0.0144,last_at=iso(1)),
+               errors_14d=st['errors_7d'], boom=dict(turns_30d=19,cost_usd_30d=0.0144,turns_today=4,cost_today_usd=0.0028,turns_month=19,cost_month_usd=0.0144,last_at=iso(1)),
                notes=NOTES.get(st['id'],[]), actions=ACTIONS.get(st['id'],[])))
         def act(kind, before, amount=None, note=None):
             ACTIONS.setdefault(st['id'],[]).insert(0, dict(action=kind,before=before,after=snap(st),amount_vnd=amount,note=note,created_at=now.isoformat(),author='Giang'))
@@ -263,10 +424,9 @@ class H(http.server.SimpleHTTPRequestHandler):
         if p.endswith('/admin_boom_chunk_v1'): return s.send_json(200, dict(ok=True, chunk=dict(id=body['p_id'],title='Tách bill',module_name='Quản lý Bàn',text='1. Mở bàn\n2. Bấm …')))
         if p.endswith('/admin_boom_knowledge_v1'):
             return s.send_json(200, dict(ok=True, packs=[dict(version=202610231048,chunk_count=331,note='Boom AI v1 — bản đầu',created_at=iso(2))],
-               chunks=[dict(id=f'm{i%3}#c{i}',module=['Bán hàng','Kho hàng','Quản lý Bàn'][i%3],title=f'Đoạn {i}',uses=i,ups=i//2,downs=i%2) for i in range(9)],
+               chunks=[dict(id=f'm{i%3}#c{i}',module=['Bán hàng','Kho hàng','Quản lý Bàn'][i%3],title=f'Đoạn hướng dẫn {i}',uses=i,ups=i//2,downs=i%2) for i in range(9)],
                modules=[dict(module='Bán hàng',questions=5,ups=2,downs=1),dict(module='Kho hàng',questions=3,ups=1,downs=0)],
-               cache=[dict(id='c1',kind='guide',questions=['in tạm tính ở đâu','cách in phiếu tạm tính'],answer='Dạ {goi} ơi, mở bàn rồi bấm "In tạm tính".',status='approved',hits=12,ups=3,downs=0,note='mẫu',updated_at=iso(1)),
-                      dict(id='c2',kind='advice',questions=['làm sao tăng khách buổi sáng'],answer='1. …',status='retired',hits=2,ups=0,downs=2,note='tự gỡ',updated_at=iso(2))], changelog=[dict(applied_at=iso(0,2),version='đọc 5 mục',title='Đọc số Thu Chi, Kho…',detail='CHỈ ĐỌC, theo quyền',checks='QC 3 vòng'),dict(applied_at=iso(1),version='v1',title='Boom AI v1',detail='GPT trả lời theo hướng dẫn',checks='24/24 PASS')]))
+               cache=CACHE_LIST, changelog=CHANGELOG_LIST))
         if p.endswith('/functions/v1/boom-chat'): return s.send_json(200, dict(model='gpt-4o-mini',enabled=True,cache_on=True,logic_version='abc123def456',advice_prompt='Bạn là Bé Boom…\n1. Phạm vi…',guide_prompt='Trả lời theo ĐOẠN HƯỚNG DẪN…',refusal=dict(scope='Bé Boom chỉ hỗ trợ…')))
         return s.send_json(404, {})
 http.server.ThreadingHTTPServer(('127.0.0.1', PORT), H).serve_forever()

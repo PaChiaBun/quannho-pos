@@ -88,8 +88,8 @@ void main() {
     });
 
     test(
-        'kAllActions chỉ chứa 16 quyền vận hành POS, tuyệt đối không chứa ai_boom.*', () {
-      expect(kAllActions.length, 16);
+        'kAllActions chỉ chứa 20 quyền vận hành POS (gồm 4 quyền Kho CN), tuyệt đối không chứa ai_boom.*', () {
+      expect(kAllActions.length, 20);
       for (final action in kAllActions) {
         expect(action.startsWith('ai_boom.'), isFalse,
             reason: 'kAllActions must not contain AI Boom action: $action');
@@ -131,9 +131,12 @@ void main() {
       expect(parsed.contains('ai_boom.all_payroll'), isFalse);
     });
 
-    test('role chỉ có kho_pro chỉ có quyền kho, không có pos.checkout', () {
-      final perms = StaffService.deriveActionPermsFromModules(['kho_pro']);
+    test('role chỉ có kho_pro chỉ có quyền kho, mặc định ẩn giá vốn (kho_pro.view_cost)', () {
+      final perms = StaffService.deriveActionPermsFromModules(['kho_pro'], roleName: 'Bếp');
       expect(perms.contains('kho.edit_quantity'), isTrue);
+      expect(perms.contains('kho_pro.production_waste'), isTrue);
+      expect(perms.contains('kho_pro.view_cost'), isFalse);
+      expect(perms.contains('kho_pro.approve_count'), isFalse);
       expect(perms.contains('pos.checkout'), isFalse);
     });
   });

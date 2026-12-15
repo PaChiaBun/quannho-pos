@@ -27,7 +27,7 @@ import '../core/repositories/ban_repository.dart';
 import '../core/repositories/core_product_repository.dart';
 import '../modules/kho_chuyen_nghiep/repository/kho_chuyen_nghiep_repository.dart';
 import '../modules/kho_chuyen_nghiep/providers/kho_chuyen_nghiep_providers.dart'
-    show khoProRepositoryProvider;
+    show khoProRepositoryProvider, recipeLowStockMapProvider;
 import '../core/services/store_auth_service.dart';
 import '../modules/quick_notes/quick_notes.dart';
 import '../core/services/staff_service.dart';
@@ -10631,6 +10631,10 @@ class _AddItemsSheetState extends ConsumerState<_AddItemsSheet> {
                             (p.minStock > 0 &&
                                 p.stockQty <= 0 &&
                                 !recipeIds.contains(p.id));
+                        // Cảnh báo 86'd mềm theo tồn nguyên liệu công thức (không khoá bán hàng).
+                        final recipeLowServings = !isOutOfStock
+                            ? ref.watch(recipeLowStockMapProvider)[p.id]
+                            : null;
 
                         final modifiersAsync = ref.watch(
                           productModifiersProvider(p.id),
@@ -10998,6 +11002,44 @@ class _AddItemsSheetState extends ConsumerState<_AddItemsSheet> {
                                                                   color: _kRed,
                                                                   letterSpacing:
                                                                       0.5,
+                                                                ),
+                                                          ),
+                                                        )
+                                                      else if (recipeLowServings != null)
+                                                        Container(
+                                                          margin:
+                                                              const EdgeInsets.only(
+                                                                left: 6,
+                                                              ),
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                horizontal: 7,
+                                                                vertical: 3,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color: const Color(
+                                                              0xFFFEF3C7,
+                                                            ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                          child: Text(
+                                                            recipeLowServings < 1
+                                                                ? 'THIẾU NL'
+                                                                : 'CÒN ~${recipeLowServings.floor()}',
+                                                            style:
+                                                                GoogleFonts.plusJakartaSans(
+                                                                  fontSize: 9,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w800,
+                                                                  color: const Color(
+                                                                    0xFFB45309,
+                                                                  ),
+                                                                  letterSpacing:
+                                                                      0.4,
                                                                 ),
                                                           ),
                                                         ),
@@ -12698,24 +12740,64 @@ class _ModifierManagerSheetState extends State<ModifierManagerSheet> {
                                                 ),
                                                 const SizedBox(width: 10),
                                                 Expanded(
-                                                  child: Text(
-                                                    priceAdj > 0
-                                                        ? '${mod['name']}  +${fmtVnd(priceAdj)}'
-                                                        : mod['name'] as String,
-                                                    style: GoogleFonts.plusJakartaSans(
-                                                      fontSize: 13,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      color: isActive
-                                                          ? _kNavy
-                                                          : _kNavy.withValues(
-                                                              alpha: 0.35,
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        priceAdj > 0
+                                                            ? '${mod['name']}  +${fmtVnd(priceAdj)}'
+                                                            : mod['name'] as String,
+                                                        style: GoogleFonts.plusJakartaSans(
+                                                          fontSize: 13,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: isActive
+                                                              ? _kNavy
+                                                              : _kNavy.withValues(
+                                                                  alpha: 0.35,
+                                                                ),
+                                                          decoration: isActive
+                                                              ? null
+                                                              : TextDecoration
+                                                                    .lineThrough,
+                                                        ),
+                                                      ),
+                                                      if (((mod['recipe_multiplier']
+                                                                      as num?)
+                                                                  ?.toDouble() ??
+                                                              1.0) !=
+                                                              1.0 ||
+                                                          mod['extra_ingredient_id'] !=
+                                                              null)
+                                                        Padding(
+                                                          padding:
+                                                              const EdgeInsets.only(
+                                                                top: 2,
+                                                              ),
+                                                          child: Text(
+                                                            [
+                                                              if (((mod['recipe_multiplier']
+                                                                          as num?)
+                                                                      ?.toDouble() ??
+                                                                  1.0) !=
+                                                                  1.0)
+                                                                'Định lượng ×${(mod['recipe_multiplier'] as num).toDouble()}',
+                                                              if (mod['extra_ingredient_id'] !=
+                                                                  null)
+                                                                '+NL phụ (${mod['extra_ingredient_qty'] ?? ''} ${mod['extra_ingredient_unit'] ?? ''})',
+                                                            ].join(' · '),
+                                                            style: GoogleFonts.plusJakartaSans(
+                                                              fontSize: 10.5,
+                                                              fontWeight:
+                                                                  FontWeight.w700,
+                                                              color: const Color(
+                                                                0xFF7C3AED,
+                                                              ),
                                                             ),
-                                                      decoration: isActive
-                                                          ? null
-                                                          : TextDecoration
-                                                                .lineThrough,
-                                                    ),
+                                                          ),
+                                                        ),
+                                                    ],
                                                   ),
                                                 ),
                                                 GestureDetector(

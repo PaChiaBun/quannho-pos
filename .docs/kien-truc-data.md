@@ -1,5 +1,19 @@
 # Quán Nhỏ POS — Kiến Trúc Data
 
+## Kho Chuyên Nghiệp v2 — F&B COGS, Đối soát, Kiểm kê, HSD & Chuyển kho chuỗi (migration `20261213_kho_chuyen_nghiep_nang_cap_v1.sql`, ĐÃ ÁP production 13/12/2026 13:36)
+
+- **Additive columns**: `products(par_stock, preferred_supplier_id, shelf_life_hours)`, `recipes(sop_steps jsonb, shelf_life_hours)`, `product_modifiers(recipe_multiplier, extra_ingredient_id, extra_ingredient_qty, extra_ingredient_unit)`, `stock_movements(unit_cost_snapshot, expiry_date)`, `purchase_items(expiry_date)`, `production_orders(actual_output_qty, reversed_at, reversed_by, reverse_reason, expires_at)`, `stock_counts(is_blind, total_variance_value, confirmed_by)`, `stock_count_items(unit_cost_snapshot, variance_value)`.
+- **Bảng mới (bật RLS cô lập theo `store_id`)**: `stock_transfers`, `stock_transfer_items` — phiếu chuyển kho nội bộ giữa các chi nhánh cùng Chủ quán.
+- **RPC máy chủ (10 hàm mới / vá surgical)**:
+  - `effective_product_cost_v1(store_id, product_id)` — đọc `app_settings.kho_cost_method` (`'latest'` mặc định | `'wac'`) để chọn giá vốn nhất quán toàn hệ thống.
+  - `deduct_recipe_lines_v1` & `deduct_order_item_recipe_v1` — chia đúng `serving_size`, đệ quy `sub_recipe_id` (tối đa 5 tầng, chống vòng lặp), nhân `recipe_multiplier` & trừ `extra_ingredient_*` của modifier Size/Extra, chụp `unit_cost_snapshot` vào `stock_movements` và trả tổng COGS để ghi vào `order_items.cost_price`.
+  - Vá surgical giữ nguyên bảo vệ cọc v6 + topping L7/L10/Q6 cho `complete_pos_sale_v1` và `settle_ban_session_v5`.
+  - `complete_production_order_v2` (nhập sản lượng thực thu `actual_output_qty`, tính giá vốn đơn vị bán thành phẩm theo thực thu, tính `expires_at` từ `shelf_life_hours`, `v1` ủy quyền sang `v2`) và `reverse_production_order_v1` (chỉ Chủ quán / Quản lý, idempotent, khôi phục tồn & ghi `production_reverse`).
+  - `confirm_stock_count_v2` (chụp `unit_cost_snapshot`, `variance_value`, `total_variance_value`, `is_blind`, `confirmed_by`; `v1` ủy quyền sang `v2`) và cập nhật `record_stock_waste_v1` (chụp `unit_cost_snapshot`).
+  - `kho_pro_variance_report_v1` (Actual vs Theoretical COGS, Food Cost %, phân tích hao hụt theo lý do, top nguyên liệu thất thoát, chuỗi theo ngày), `kho_pro_menu_engineering_v1` (ma trận BCG 4 nhóm Star/Plowhorse/Puzzle/Dog), `kho_pro_expiring_batches_v1` (cảnh báo HSD/FEFO từ lô nhập + mẻ SX), `kho_pro_transfer_stock_v1` (chỉ Chủ quán `OWNER_ONLY`, cộng/trừ nguyên tử hai chi nhánh, tự tạo nguyên liệu đích nếu chưa có).
+- **Phân quyền chi tiết (`lib/core/services/staff_service.dart`)**: bổ sung 4 action `kho_pro.view_cost`, `kho_pro.manage_recipe`, `kho_pro.production_waste`, `kho_pro.approve_count`; mặc định ẩn giá vốn & bắt kiểm mù với vai trò thường (Bếp/Bar/Kho).
+- **Test & Rollback**: `supabase/tests/kho_chuyen_nghiep_nang_cap_v1_test.sql` (10/10 PASS) + regression `topping_ban_tru_kho_v1_test.sql` (PASS), `test/modules/kho_chuyen_nghiep/kho_chuyen_nghiep_v2_test.dart`; áp `db-fix/kho_chuyen_nghiep_nang_cap_ap_dung.sh`, hoàn tác `supabase/migrations/20261213_kho_chuyen_nghiep_nang_cap_v1_ROLLBACK.sql`.
+
 ## Chỉ mục cho truy vấn POS gọi liên tục (ĐÃ áp production 28/10/2026)
 
 - Migration `20261107_chi_muc_mon_ban_thu_chi.sql` (CONCURRENTLY, rollback ở cuối file): `ban_session_items(session_id)`, `finance_records(store_id, recorded_at DESC)`, `product_modifiers(store_id)`. Món của bàn 10,7ms → 0,1ms.
@@ -409,21 +423,58 @@ kitchen_ticket_items (
 ```sql
 -- Ca làm việc
 staff_shifts (
-  id           uuid PK,
-  store_id     uuid → stores.id,
-  user_id      uuid → user_accounts.id,
-  staff_name   text,              -- SNAPSHOT
-  clock_in     timestamptz,
-  clock_out    timestamptz,
-  photo_url    text,              -- selfie URL (Google Drive hoặc Supabase Storage)
-  drive_file_id text,
-  latitude     numeric,
-  longitude    numeric,
-  address      text,
-  note         text
+  id                      uuid PK,
+  store_id                uuid → stores.id,
+  user_id                 uuid → user_accounts.id,
+  staff_name              text,              -- SNAPSHOT
+  clock_in                timestamptz,
+  clock_out               timestamptz,
+  original_clock_in       timestamptz,       -- giữ mốc chấm gốc trước khi QL sửa (20261213)
+  original_clock_out      timestamptz,       -- giữ mốc ra ca gốc trước khi QL sửa (20261213)
+  time_adjustment_minutes integer DEFAULT 0, -- số phút QL cộng (+) hoặc trừ (-) (20261213)
+  late_waived             boolean DEFAULT false, -- QL miễn phạt đi muộn (20261213)
+  last_adjusted_at        timestamptz,
+  last_adjusted_by_name   text,
+  last_adjustment_reason  text,
+  is_late                 boolean DEFAULT false,
+  late_minutes            integer DEFAULT 0,
+  is_ot_approved          boolean DEFAULT false,
+  ot_reason               text,
+  ot_approved_by          text,
+  is_forgot_clockout      boolean DEFAULT false,
+  auto_closed_at          timestamptz,       -- tự cắt ca quá hạn (20261211)
+  is_manager_overridden   boolean DEFAULT false,
+  override_reason         text,
+  override_by             text,
+  photo_url               text,              -- selfie URL (Google Drive hoặc Supabase Storage)
+  drive_file_id           text,
+  latitude                numeric,
+  longitude               numeric,
+  address                 text,
+  note                    text
 )
 -- ⚠️ Bật Realtime: ALTER PUBLICATION supabase_realtime ADD TABLE staff_shifts;
 -- ⚠️ Replica Identity: ALTER TABLE staff_shifts REPLICA IDENTITY FULL;
+
+-- Lịch sử điều chỉnh ca minh bạch cho cả Nhân viên & Quản lý (20261213_chinh_sua_ca_va_log_cham_cong_v1)
+staff_shift_adjustments (
+  id                uuid PK,
+  store_id          uuid NOT NULL,
+  shift_id          uuid NOT NULL → staff_shifts.id ON DELETE CASCADE,
+  user_id           uuid NOT NULL,
+  action_type       text NOT NULL, -- add_remove_minutes | edit_clock_time | close_shift_manual | override_forgot | approve_ot | waive_late | create_manual_shift | reassign_shift
+  delta_minutes     integer DEFAULT 0,
+  old_clock_in      timestamptz,
+  old_clock_out     timestamptz,
+  new_clock_in      timestamptz,
+  new_clock_out     timestamptz,
+  reason            text NOT NULL, -- bắt buộc, hiển thị minh bạch cho nhân viên
+  adjusted_by       uuid,
+  adjusted_by_name  text NOT NULL,
+  created_at        timestamptz DEFAULT now()
+)
+-- Ghi qua RPC SECURITY DEFINER: adjust_staff_shift_v1, approve_shift_ot_v1, create_manual_shift_v1.
+-- Trigger trg_guard_staff_shifts_manager_v1 chặn nhân viên thường tự sửa cột quản lý và khoá cứng ca thuộc kỳ lương approved/paid.
 ```
 
 ### TẦNG 8: Tài Chính
@@ -832,6 +883,24 @@ Một quán một chủ: `stores.owner_user_id`, thiếu thì thành viên `is_o
 ## Trang quản trị: nhịp app và nguồn khách (migration `20261107_admin_nhip_app_v1.sql`, ĐÃ ÁP 05/11)
 
 `app_device_days (day, store_id, device_id, platform, app_version, build, last_seen)`: mỗi máy mỗi ngày mỗi quán 1 dòng, khoá RLS, không ai đọc thẳng; ghi qua `app_heartbeat_v1`, đọc qua `admin_app_health_v1` (chỉ `qn_admin`). `stores.signup_source`: friend / facebook / google / sales / other, chủ quán ghi 1 lần qua `store_signup_source_set_v1`.
+
+## Trang quản trị: nâng cấp trực quan, hệ thống & kiểm toán (migration `20261211_admin_nang_cap_v1.sql`, ĐÃ ÁP production 11/12/2026 — TS `20261211_150236`)
+
+Hai bảng mới khoá RLS (không policy, chỉ hàm `qn_admin` / `service_role`):
+- `platform_announcements`: thông báo nền tảng theo mức độ (`info|warn|critical`) và nền tảng mục tiêu.
+- `platform_admin_audit`: sổ kiểm toán thao tác quản trị cấp nền tảng (bulk, phiên bản, thông báo, bộ nhớ Boom, đổi mật khẩu admin).
+
+18 hàm RPC mới CHỈ cấp `qn_admin` (giữ nguyên toàn bộ hàm cũ để hoàn tác an toàn):
+- `admin_store_list_v3`: đếm chip 6 trạng thái, lọc đa chiều (`p_plan_filter`, `p_source_filter`), tìm bằng SĐT chủ quán, trả doanh số 7N/30N, `orders_prev7`, lỗi 7N, nhịp app (OS/version/build), lịch hẹn gọi.
+- `admin_store_detail_v2`: mở rộng `v1` thêm `signup_source`, `prev7`, nhịp thiết bị (`app_device_days`), kênh QR chống spam (`qr_channels`), hạn mức & bộ nhớ Boom (`boom_quan_ho_so`, `boom_quan_ghi_nho`), lịch sử `billing_orders`.
+- `admin_stores_bulk_test_v1`, `admin_stores_bulk_extend_trial_v1` (tối đa 100 quán/lần, bỏ qua Pro, ghi đủ `admin_store_actions`).
+- `admin_error_drilldown_v1`: soi danh sách quán & log mẫu đã che SĐT theo loại lỗi app.
+- `admin_owners_list_v1`: danh mục gom theo Chủ quán / Khách hàng nhiều chi nhánh.
+- `admin_app_versions_list_v1`, `admin_app_version_upsert_v1`, `admin_app_version_delete_v1`: quản lý `app_versions`.
+- `admin_announcements_list_v1`, `admin_announcement_upsert_v1`, `admin_announcement_toggle_v1`.
+- `admin_boom_cache_upsert_v1` (tự tính SHA-256 `chunk_hash` khớp `boom-chat`), `admin_boom_changelog_add_v1`, `admin_boom_quotas_v1`.
+- `admin_system_overview_v1` (danh sách admin không lộ `password_hash` + cảnh báo kênh QR khoá spam), `admin_audit_feed_v1` (nhật ký kiểm toán hợp nhất), `admin_change_my_password_v1` (tự đổi mật khẩu & vô hiệu vé JWT cũ).
+Test: `supabase/tests/admin_nang_cap_v1_test.sql` (26/26 PASS trên Postgres cục bộ & production, tự ROLLBACK). Hoàn tác: `ROLLBACK=1 bash db-fix/admin_nang_cap_ap_dung.sh 20261211_150236` (`20261211_admin_nang_cap_v1_ROLLBACK.sql`).
 
 ## Cấu hình module của quán (`app_settings.key = 'module_config_v2'`)
 

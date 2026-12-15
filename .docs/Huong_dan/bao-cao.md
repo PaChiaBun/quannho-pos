@@ -1,10 +1,11 @@
 ---
 module: report
 ten: Báo cáo
-phien_ban: 1.0.5+20
-cap_nhat: 2026-12-05
+phien_ban: 1.0.9+39
+cap_nhat: 2026-12-13
 nguon:
-  - lib/screens/report_screen.dart (8 tab: Doanh thu, Sản phẩm, Tài chính, Kho, Huỷ/Duyệt, Nhân viên, Voucher, Hóa đơn)
+  - lib/screens/report_screen.dart (9 tab báo cáo, tab Nhân viên hiển thị chấm công + tiền công hằng ngày, bổ sung tab Lương)
+  - lib/modules/tinhluong/screens/payroll_report_summary_tab.dart (tab Lương & dải Liên kết Tính Lương ở tab Nhân viên)
   - lib/modules/tinh_gio/bao_cao_tinh_gio.dart (khối "Các hoạt động tính giờ" trong tab Doanh thu)
   - lib/core/repositories/dashboard_repository.dart (get_report_stats/daily_revenue/top_products_for_range_v1, nguồn đơn, tiền huỷ)
   - lib/core/utils/bao_cao_doanh_thu.dart (tab Doanh thu: kỳ để so, nhận xét "Nhìn nhanh", nguồn đơn, tệp Excel)
@@ -24,7 +25,7 @@ nguon:
 ## Màn hình gồm những gì
 - Đầu trang **"Báo cáo"** + ngày; hai thẻ lớn **"Hôm nay"** (doanh thu, số đơn) và **"Tháng N"** (doanh thu lũy kế); dòng **Chi phí**, **Lợi nhuận**, **TB/đơn**. Chưa ghi khoản chi nào trong Thu Chi thì Chi phí ghi **"Chưa ghi"** và Lợi nhuận ghi **"—"** (không báo lời 100%).
 - Nút **"Báo cáo chuỗi cửa hàng"** (Chủ quán) và làm mới.
-- 8 tab: **Doanh thu**, **Sản phẩm**, **Tài chính**, **Kho**, **Huỷ/Duyệt**, **Nhân viên**, **Voucher**, **Hóa đơn**. Quán bật module **Các hoạt động tính giờ**: tab **Doanh thu** có thêm khối **"Các hoạt động tính giờ"** ở cuối, cùng kỳ đang chọn (lượt chơi, giờ chơi, tiền giờ, giờ đông khách, theo ngày, theo bàn — xem bài Các hoạt động tính giờ). Không bật module thì không có khối này.
+- 9 tab: **Doanh thu**, **Sản phẩm**, **Tài chính**, **Kho**, **Huỷ/Duyệt**, **Nhân viên**, **Lương**, **Voucher**, **Hóa đơn**. Quán bật module **Các hoạt động tính giờ**: tab **Doanh thu** có thêm khối **"Các hoạt động tính giờ"** ở cuối, cùng kỳ đang chọn (lượt chơi, giờ chơi, tiền giờ, giờ đông khách, theo ngày, theo bàn — xem bài Các hoạt động tính giờ). Không bật module thì không có khối này.
 - Mỗi tab chọn kỳ **"Hôm nay" / "Tuần này" / "Tháng này"** và nút ‹ › để lùi/tiến (hôm qua, tuần trước…), hoặc chạm nhãn kỳ để chọn ngày/tuần/tháng.
 - Máy tính bảng / PC: cột phải luôn là số **của hôm nay**, không đổi theo kỳ đang xem bên trái: **"KPI hôm nay"** (Doanh thu, Số đơn, TB/đơn, Chi phí, Lợi nhuận, Biên LN; chưa có khoản chi thì chỉ hiện "Chi phí: Chưa ghi"), **"Huỷ bàn / huỷ bill hôm nay"** (lượt, tiền huỷ), **"Tháng N (lũy kế)"**.
 
@@ -92,8 +93,17 @@ Xem doanh thu theo thứ ở đâu: Báo cáo có biểu đồ theo ngày, chưa
 - Chạm **"Nhấn để xem chi tiết món huỷ (N)"**: từng món, số lượng, đơn giá, **"Đã trừ hao hụt"** / **"Không trừ kho"**, **"Tổng tiền huỷ"**.
 
 ### Nhân viên
-- Tổng **Ca làm**, **Giờ công**, **Đi trễ**, **Lệch vị trí**.
-- Từng người: số ca, số giờ, nhãn **"🕒 N trễ"**, **"⚠️ N ca lệch"**, **"📍 N ko GPS"** hoặc **"✓ Đầy đủ"**.
+- Mặc định mở kỳ **"Hôm nay"** (chuyển được sang **"Tuần này" / "Tháng này"** hoặc lùi từng ngày) để Chủ quán xem ngay hôm đó nhân viên đang làm bao nhiêu giờ và bao nhiêu tiền.
+- Khi bật module **Tính Lương** và có quyền xem báo cáo lương: đầu tab hiện thẻ **"TIỀN CÔNG NHÂN VIÊN"** tổng hợp tiền công tạm tính của ngày/kỳ đang xem (tách rõ **Đã chốt** và **Đang chạy LIVE** nếu có người đang trực, kèm nút mở nhanh **"Báo cáo lương"**, **"Cấu hình"** và thanh cảnh báo **"Cài ngay"** nếu còn nhân viên chưa cài mức lương).
+- Bốn thẻ tổng quan ngang: **Ca làm**, **Giờ công** (đã tính phút cộng/trừ của quản lý), **Đi trễ**, **Lệch vị trí**.
+- Từng người trong mục **"Nhân sự trong kỳ"**: nhãn **"Đang làm"** (nếu đang trong ca), số ca, số giờ, **tiền công tạm tính**, các nhãn trạng thái (**"N ca chỉnh giờ"**, **"N OT chờ duyệt"**, **"N quên chốt"**, **"N trễ"**, **"N ca lệch"**, **"N ko GPS"** hoặc **"Đầy đủ"**).
+- Chạm vào một nhân viên để xem danh sách từng ca trong ngày/kỳ, tiền từng ca và toàn bộ **Lịch sử điều chỉnh minh bạch** (ai chỉnh, cộng/trừ bao nhiêu phút, lý do). Muốn cộng/trừ giờ hoặc sửa ca thì thao tác trực tiếp tại module **Chấm công**.
+
+### Lương
+- Cần bật module **Tính Lương** ("Module Tính Lương đang tắt — Bật module Tính Lương trong Cài đặt để xem báo cáo lương và quỹ lương tại đây") và có quyền xem báo cáo lương toàn quán (người chưa có quyền thấy **"Bạn không có quyền xem báo cáo lương"**).
+- Thẻ **"BÁO CÁO QUỸ LƯƠNG"**: hiển thị tổng quỹ lương kỳ gần nhất, số nhân viên đã cài lương, số kỳ lương đã chốt trả; có lối tắt mở thẳng **"Báo cáo lương chi tiết"**, **"Cấu hình lương"** (nếu có quyền thiết lập lương) và **"Sổ Tính Lương"**.
+- **"Các kỳ lương gần đây"**: chạm vào từng kỳ để mở chi tiết phiếu lương.
+- Lưu ý: trả lương chưa tự trừ vào Thu Chi — cần ghi tay khoản chi ở Thu Chi (danh mục **"Lương nhân viên"**) để tab Tài chính khớp lợi nhuận.
 
 ### Voucher
 - Xem voucher / mã giảm giá đã dùng: số lần dùng là **Tổng đơn áp mã**, **Tổng tiền giảm**; danh sách theo mã: Mã đơn / Bàn, Nhân viên, Thời gian, Giảm giá.
@@ -121,6 +131,7 @@ Xem doanh thu theo thứ ở đâu: Báo cáo có biểu đồ theo ngày, chưa
 - **Kho hàng**: phiếu nhập.
 - **Quản lý Bàn**: nhật ký huỷ.
 - **Chấm công**: tab Nhân viên.
+- **Tính Lương**: tab Lương và dải Liên kết Tính Lương ở tab Nhân viên.
 - **Khách hàng**: tab Voucher.
 - **Báo cáo chuỗi**: so sánh nhiều cửa hàng (Chủ quán).
 

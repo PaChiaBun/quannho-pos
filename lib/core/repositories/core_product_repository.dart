@@ -142,6 +142,9 @@ class CoreProductRepository {
           a.productType != b.productType ||
           a.stockQty != b.stockQty ||
           a.minStock != b.minStock ||
+          a.parStock != b.parStock ||
+          a.shelfLifeHours != b.shelfLifeHours ||
+          a.preferredSupplierId != b.preferredSupplierId ||
           a.sellPrice != b.sellPrice ||
           a.costPrice != b.costPrice ||
           a.costPriceLatest != b.costPriceLatest ||
@@ -194,6 +197,8 @@ class CoreProductRepository {
     String productType = 'finished',
     double stockQty = 0,
     double minStock = 0,
+    double parStock = 0,
+    int? shelfLifeHours,
     double sellPrice = 0,
     double costPrice = 0,
     String? imageUrl,
@@ -223,6 +228,9 @@ class CoreProductRepository {
       'product_type': productType,
       'stock_qty':    stockQty,
       'min_stock':    minStock,
+      'par_stock':    parStock,
+      if (shelfLifeHours != null && shelfLifeHours > 0)
+        'shelf_life_hours': shelfLifeHours,
       'sell_price':   sellPrice.round(),
       'cost_price':   costPrice.round(),
       'image_url':    imageUrl,

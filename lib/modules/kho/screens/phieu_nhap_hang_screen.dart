@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/theme/kho_theme.dart';
 import '../../../core/utils/money_formatter.dart';
+import '../../../core/utils/quantity_formatter.dart';
 import '../../../core/utils/app_logger.dart';
 import '../providers/kho_providers.dart';
 import 'receive_stock_sheet.dart' show buildPurchaseFundPicker;
@@ -31,7 +32,18 @@ const _kGreen  = Color(0xFF059669);
 const _kRed    = Color(0xFFDC2626);
 
 class PhieuNhapHangScreen extends ConsumerStatefulWidget {
-  const PhieuNhapHangScreen({super.key});
+  final List<PurchaseOrderLine>? initialLines;
+  final String? initialSupplierId;
+  final String? initialSupplierName;
+  final String? initialNote;
+
+  const PhieuNhapHangScreen({
+    super.key,
+    this.initialLines,
+    this.initialSupplierId,
+    this.initialSupplierName,
+    this.initialNote,
+  });
 
   @override
   ConsumerState<PhieuNhapHangScreen> createState() => _PhieuNhapHangScreenState();
@@ -50,6 +62,28 @@ class _PhieuNhapHangScreenState extends ConsumerState<PhieuNhapHangScreen> {
   String? _invoiceImagePath;  // local path trước khi upload
   // Mã phiếu sinh sẵn để hiện trên UI (không đợi submit)
   final String _draftPoNumber = 'PO-${DateFormat('yyMMdd').format(DateTime.now())}-${const Uuid().v4().substring(0, 4).toUpperCase()}';
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedSupplierId = widget.initialSupplierId;
+    _selectedSupplierName = widget.initialSupplierName;
+    if (widget.initialNote != null && widget.initialNote!.isNotEmpty) {
+      _noteCtrl.text = widget.initialNote!;
+    }
+    if (widget.initialLines != null) {
+      for (final l in widget.initialLines!) {
+        _lines.add(_PoLine(
+          productId: l.productId,
+          productName: l.productName,
+          unit: l.unit,
+          initialQty: l.quantity,
+          costPrice: l.unitCost,
+          expiryDate: l.expiryDate,
+        ));
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -174,6 +208,13 @@ class _PhieuNhapHangScreenState extends ConsumerState<PhieuNhapHangScreen> {
 
   // ── Supplier picker ────────────────────────────────────────────────────────
   Widget _buildSupplierPicker(List<SupplierModel> suppliers) {
+    final resolvedSupplierName = _selectedSupplierName ??
+        (_selectedSupplierId != null
+            ? suppliers
+                .where((s) => s.id == _selectedSupplierId)
+                .map((s) => s.name)
+                .firstOrNull
+            : null);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -203,7 +244,7 @@ class _PhieuNhapHangScreenState extends ConsumerState<PhieuNhapHangScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  _selectedSupplierName ?? 'Nhà cung cấp (tuỳ chọn)',
+                  resolvedSupplierName ?? 'Nhà cung cấp (tuỳ chọn)',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 13,
                     fontWeight: _selectedSupplierId != null
@@ -592,6 +633,7 @@ class _PhieuNhapHangScreenState extends ConsumerState<PhieuNhapHangScreen> {
       final lines = _lines.map((l) => PurchaseOrderLine(
         productId: l.productId, productName: l.productName,
         unit: l.unit, quantity: l.quantity, unitCost: l.unitCost,
+        expiryDate: l.expiryDate,
       )).toList();
 
       await ref.read(khoRepositoryProvider).createPurchaseOrder(
@@ -607,6 +649,7 @@ class _PhieuNhapHangScreenState extends ConsumerState<PhieuNhapHangScreen> {
       HapticFeedback.heavyImpact();
       ref.invalidate(purchaseOrdersProvider);
       ref.invalidate(khoStatsProvider);
+      ref.invalidate(allStockProvider);
       if (mounted) {
         Navigator.pop(context, true);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -651,14 +694,20 @@ class _PoLine {
   final String unit;
   final TextEditingController qtyCtrl;
   final TextEditingController costCtrl;
+  DateTime? expiryDate;
 
   _PoLine({
     required this.productId,
     required this.productName,
     required this.unit,
+    double initialQty = 1,
     double costPrice = 0,
+    this.expiryDate,
   })  : originalCostPrice = costPrice,
-        qtyCtrl  = TextEditingController(text: '1'),
+        qtyCtrl  = TextEditingController(
+            text: initialQty == initialQty.truncateToDouble()
+                ? initialQty.toInt().toString()
+                : initialQty.toStringAsFixed(2)),
         costCtrl = TextEditingController(
             text: costPrice > 0
                 ? NumberFormat('#,###').format(costPrice.toInt())
@@ -881,9 +930,109 @@ class _PoLineCardState extends State<_PoLineCard> {
                           style: GoogleFonts.plusJakartaSans(
                               fontSize: 10, color: KhoTheme.muted,
                               fontStyle: FontStyle.italic)),
+                      Builder(builder: (_) {
+                        final pct = purchasePriceChangePct(
+                            line.originalCostPrice, line.unitCost);
+                        if (pct == null || pct.abs() < 10) {
+                          return const SizedBox.shrink();
+                        }
+                        final isUp = pct > 0;
+                        final c = isUp ? const Color(0xFFD97706) : _kGreen;
+                        return Container(
+                          margin: const EdgeInsets.only(top: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: c.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            isUp
+                                ? '⚠ Tăng +${pct.toStringAsFixed(0)}% so với trước'
+                                : '↓ Giảm ${pct.abs().toStringAsFixed(0)}% so với trước',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: c,
+                            ),
+                          ),
+                        );
+                      }),
                     ],
                   ],
                 )),
+              ],
+            ),
+          ),
+
+          // ── Hạn sử dụng lô nhập (tuỳ chọn) ────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+            child: Row(
+              children: [
+                GestureDetector(
+                  onTap: () async {
+                    final now = DateTime.now();
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate:
+                          line.expiryDate ?? now.add(const Duration(days: 30)),
+                      firstDate: now.subtract(const Duration(days: 1)),
+                      lastDate: now.add(const Duration(days: 3650)),
+                    );
+                    if (picked != null) {
+                      setState(() => line.expiryDate = picked);
+                      widget.onChanged();
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: line.expiryDate != null
+                          ? _kViolet.withValues(alpha: 0.08)
+                          : const Color(0xFFF3F4F6),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: line.expiryDate != null
+                            ? _kViolet.withValues(alpha: 0.35)
+                            : _kBorder,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.event_available_rounded,
+                          size: 14,
+                          color: line.expiryDate != null ? _kViolet : _kMuted,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          line.expiryDate != null
+                              ? 'HSD: ${DateFormat('dd/MM/yyyy').format(line.expiryDate!)}'
+                              : '+ Hạn sử dụng (tuỳ chọn)',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: line.expiryDate != null ? _kViolet : _kMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (line.expiryDate != null) ...[
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    onTap: () {
+                      setState(() => line.expiryDate = null);
+                      widget.onChanged();
+                    },
+                    child: const Icon(Icons.close_rounded,
+                        size: 16, color: _kMuted),
+                  ),
+                ],
               ],
             ),
           ),

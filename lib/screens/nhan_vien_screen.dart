@@ -27,7 +27,10 @@ import 'staff_name_dialog.dart';
 import 'dashboard_screen.dart' show permsVersionProvider;
 import '../core/providers/permission_provider.dart'
     show userActionPermsProvider;
+import '../core/utils/shift_schedule_utils.dart';
 import '../modules/tinhluong/screens/staff_salary_config_screen.dart';
+import '../shared/widgets/fnb_time_picker_sheet.dart';
+import 'shift_schedule_widgets.dart';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const _kNavy = Color(0xFF1C2151);
@@ -2994,15 +2997,19 @@ class _EditShiftDialogState extends State<_EditShiftDialog> {
 
   Future<void> _pickTime(BuildContext ctx, bool isIn) async {
     final init = isIn ? _ci : _co;
-    final picked = await showTimePicker(
+    final picked = await showFnbTimePicker(
       context: ctx,
       initialTime: TimeOfDay(hour: init.hour, minute: init.minute),
-      builder: (c, child) => Theme(
-        data: Theme.of(
-          c,
-        ).copyWith(colorScheme: const ColorScheme.light(primary: _kNavy)),
-        child: child!,
-      ),
+      title: isIn ? 'Sửa giờ vào ca' : 'Sửa giờ ra ca',
+      subtitle: 'Chọn nhanh bằng bánh xe hoặc gõ trực tiếp theo giờ 24h',
+      isEndPicker: !isIn,
+      referenceStartTime: isIn
+          ? null
+          : TimeOfDay(hour: _ci.hour, minute: _ci.minute),
+      pairedEndTime: isIn
+          ? TimeOfDay(hour: _co.hour, minute: _co.minute)
+          : null,
+      accentColor: _kNavy,
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -3497,139 +3504,9 @@ class _PermissionsTab extends ConsumerWidget {
             const SizedBox(height: 24),
             _ActionPermsSection(storeId: session?.storeId ?? ''),
 
-            // ── Phân ca làm việc ──
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0EA5E9).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.schedule_rounded,
-                    color: Color(0xFF0EA5E9),
-                    size: 18,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Ca làm việc',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: _kNavy,
-                        ),
-                      ),
-                      Text(
-                        'Nhân viên ca nào thấy việc ca đó',
-                        style: TextStyle(fontSize: 11, color: _kMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                Consumer(
-                  builder: (ctx, r, _) {
-                    final s = r.watch(sessionProvider);
-                    return TextButton.icon(
-                      onPressed: () => showModalBottomSheet(
-                        context: ctx,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (_) => _ShiftFormSheet(
-                          storeId: s?.storeId ?? '',
-                          onSaved: () => r.invalidate(_shiftConfigsProvider),
-                        ),
-                      ),
-                      icon: const Icon(Icons.add_rounded, size: 16),
-                      label: const Text('Thêm ca'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFF0EA5E9),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Consumer(
-              builder: (ctx, r, _) {
-                final async = r.watch(_shiftConfigsProvider);
-                return async.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (e, _) => Text('Lỗi: $e'),
-                  data: (shifts) {
-                    if (shifts.isEmpty) {
-                      return Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade50,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: _kBorder),
-                        ),
-                        child: const Text(
-                          'Chưa có ca nào. Nhấn "Thêm ca" để tạo.',
-                          style: TextStyle(fontSize: 13, color: _kMuted),
-                        ),
-                      );
-                    }
-                    return Column(
-                      children: shifts
-                          .map(
-                            (s) => _ShiftConfigCard(
-                              shift: s,
-                              storeId: session?.storeId ?? '',
-                              onRefresh: () =>
-                                  r.invalidate(_shiftConfigsProvider),
-                              onEdit: () => showModalBottomSheet(
-                                context: ctx,
-                                isScrollControlled: true,
-                                backgroundColor: Colors.transparent,
-                                builder: (_) => _ShiftFormSheet(
-                                  storeId: s.storeId,
-                                  existing: s,
-                                  onSaved: () =>
-                                      r.invalidate(_shiftConfigsProvider),
-                                ),
-                              ),
-                              onDelete: () async {
-                                try {
-                                  await ShiftConfigService.deleteShift(s.id);
-                                  r.invalidate(_shiftConfigsProvider);
-                                } catch (err, st) {
-                                  AppLogger.error(
-                                    'nhan_vien_screen',
-                                    'Lỗi xoá ca làm việc: $err',
-                                    err,
-                                    st,
-                                  );
-                                  if (ctx.mounted) {
-                                    ScaffoldMessenger.of(ctx).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Xoá ca thất bại. Hãy chụp lại báo chủ app.',
-                                        ),
-                                        backgroundColor: Colors.red,
-                                      ),
-                                    );
-                                  }
-                                }
-                              },
-                            ),
-                          )
-                          .toList(),
-                    );
-                  },
-                );
-              },
-            ),
+            // ── Khung giờ & Ca làm việc (thiết kế lại F&B thực tế) ─────────
+            const SizedBox(height: 24),
+            _ShiftScheduleSection(storeId: session?.storeId ?? ''),
           ],
         );
       },
@@ -3637,154 +3514,808 @@ class _PermissionsTab extends ConsumerWidget {
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// WIDGET: SHIFT CONFIG CARD (có thêm/xoá nhân viên)
-// ─────────────────────────────────────────────────────────────────────────────
-class _ShiftConfigCard extends StatefulWidget {
-  final ShiftConfig shift;
-  final String storeId;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-  final VoidCallback onRefresh;
-  const _ShiftConfigCard({
-    required this.shift,
-    required this.storeId,
-    required this.onEdit,
-    required this.onDelete,
-    required this.onRefresh,
-  });
-  @override
-  State<_ShiftConfigCard> createState() => _ShiftConfigCardState();
+Future<void> _showShiftEditorSheet({
+  required BuildContext context,
+  required String storeId,
+  ShiftConfig? existing,
+  required List<ShiftConfig> existingShifts,
+  required VoidCallback onSaved,
+}) {
+  final isWide = MediaQuery.sizeOf(context).width >= 640;
+  final sheet = _ShiftFormSheet(
+    storeId: storeId,
+    existing: existing,
+    existingShifts: existingShifts,
+    onSaved: onSaved,
+    isDialog: isWide,
+  );
+  if (isWide) {
+    return showDialog<void>(
+      context: context,
+      builder: (_) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480, maxHeight: 740),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: sheet,
+          ),
+        ),
+      ),
+    );
+  }
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => sheet,
+  );
 }
 
-class _ShiftConfigCardState extends State<_ShiftConfigCard> {
-  bool _expanded = false;
+// ─────────────────────────────────────────────────────────────────────────────
+// SECTION: KHUNG GIỜ & CA LÀM VIỆC (F&B Thực Tế)
+// ─────────────────────────────────────────────────────────────────────────────
+class _ShiftScheduleSection extends ConsumerStatefulWidget {
+  final String storeId;
+  const _ShiftScheduleSection({required this.storeId});
+
+  @override
+  ConsumerState<_ShiftScheduleSection> createState() =>
+      _ShiftScheduleSectionState();
+}
+
+class _ShiftScheduleSectionState extends ConsumerState<_ShiftScheduleSection> {
+  bool _applyingPack = false;
+
+  Future<void> _applyTemplatePack(List<ShiftConfig> currentShifts) async {
+    final pack = await showFnbShiftTemplatePicker(
+      context: context,
+      existingShiftCount: currentShifts.length,
+    );
+    if (pack == null || !mounted) return;
+
+    if (currentShifts.isNotEmpty) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: Text(
+            'Áp dụng "${pack.title}"?',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: _kNavy,
+            ),
+          ),
+          content: Text(
+            'Hệ thống sẽ ẩn ${currentShifts.length} ca hiện tại và tạo mới ${pack.shifts.length} ca theo mẫu này. Nhân viên từng gắn ca cũ sẽ cần xếp lại vào ca mới.',
+            style: const TextStyle(fontSize: 13.5, height: 1.45),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Huỷ'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: _kNavy),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Áp dụng mẫu'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
+    setState(() => _applyingPack = true);
+    try {
+      for (final old in currentShifts) {
+        await ShiftConfigService.deleteShift(old.id);
+      }
+      for (var i = 0; i < pack.shifts.length; i++) {
+        final s = pack.shifts[i];
+        await ShiftConfigService.createShift(
+          storeId: widget.storeId,
+          name: s.name,
+          startHour: s.startHour,
+          startMinute: s.startMinute,
+          endHour: s.endHour,
+          endMinute: s.endMinute,
+          color: s.color,
+          sortOrder: i,
+        );
+      }
+      ref.invalidate(_shiftConfigsProvider);
+      ref.invalidate(_staffListProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('✅ Đã áp dụng mẫu "${pack.title}"'),
+            backgroundColor: _kNavy,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (err, st) {
+      AppLogger.error(
+        'nhan_vien_screen',
+        'Lỗi áp dụng mẫu ca làm việc: $err',
+        err,
+        st,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Áp dụng mẫu ca thất bại. Hãy chụp lại báo chủ app.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _applyingPack = false);
+    }
+  }
+
+  Future<void> _assignStaffForShift(
+    ShiftConfig shift,
+    List<StaffMember> allStaff,
+    Map<String, ShiftConfig> shiftsById,
+  ) async {
+    final beforeIds = allStaff
+        .where((m) => !m.isOwner && m.shiftConfigId == shift.id)
+        .map((m) => m.userId)
+        .toSet();
+    final nextIds = await showMultiStaffShiftAssignSheet(
+      context: context,
+      shift: shift,
+      allStaff: allStaff,
+      shiftsById: shiftsById,
+    );
+    if (nextIds == null || !mounted) return;
+
+    final toAdd = nextIds.difference(beforeIds);
+    final toRemove = beforeIds.difference(nextIds);
+    if (toAdd.isEmpty && toRemove.isEmpty) return;
+
+    try {
+      await Future.wait([
+        for (final uid in toAdd)
+          ShiftConfigService.assignShiftToStaff(
+            storeId: widget.storeId,
+            userId: uid,
+            shiftConfigId: shift.id,
+          ),
+        for (final uid in toRemove)
+          ShiftConfigService.assignShiftToStaff(
+            storeId: widget.storeId,
+            userId: uid,
+            shiftConfigId: null,
+          ),
+      ]);
+      ref.invalidate(_staffListProvider);
+      ref.invalidate(_shiftConfigsProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '✅ Đã cập nhật phân ca "${shift.name}" (${nextIds.length} nhân viên)',
+            ),
+            backgroundColor: _kNavy,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (err, st) {
+      AppLogger.error(
+        'nhan_vien_screen',
+        'Lỗi gán nhân viên vào ca: $err',
+        err,
+        st,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Lưu phân ca thất bại. Hãy chụp lại báo chủ app.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.shift.colorValue;
+    final shiftsAsync = ref.watch(_shiftConfigsProvider);
+    final staffAsync = ref.watch(_staffListProvider);
+    final allStaff = staffAsync.value ?? const <StaffMember>[];
+    final nonOwnerStaff = allStaff.where((m) => !m.isOwner).toList();
+    final shifts = shiftsAsync.value ?? const <ShiftConfig>[];
+    final shiftsById = {for (final s in shifts) s.id: s};
+    final assignedStaffCount = nonOwnerStaff
+        .where(
+          (m) =>
+              m.shiftConfigId != null && shiftsById.containsKey(m.shiftConfigId),
+        )
+        .length;
+    final unassignedStaffCount = nonOwnerStaff.length - assignedStaffCount;
+    final now = DateTime.now();
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Column(
-          children: [
-            // ── Header ──
-            IntrinsicHeight(
-              child: Row(
-                children: [
-                  Container(width: 4, color: c),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Header đồng bộ với khối Hành động nhạy cảm ──
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF0F4C75), Color(0xFF1C2151)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Row(
+                      child: const Icon(
+                        Icons.schedule_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Khung giờ & Ca làm việc',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Chia giờ mở quán, xếp nhân viên & lọc việc Vận Hành',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const ShiftInfoHintButton(
+                      title: 'Khung giờ & Ca làm việc',
+                      whatIsIt:
+                          'Chia giờ hoạt động trong ngày thành các ca cụ thể (VD: Ca Sáng 07:00–12:00, Ca Chiều 12:00–17:00, Ca Tối 17:00–22:00) và gán nhân viên phụ trách từng ca. Module Vận Hành sẽ tự hiện đúng checklist công việc theo ca đang chạy.',
+                      tip:
+                          'Bấm "Mẫu chia ca F&B" để áp nhanh bộ 2 ca / 3 ca / Ca gãy phù hợp quán, sau đó bấm "Xếp NV" trên từng ca. Lưu ý: chấm công & tính lương vẫn theo giờ bấm Vào ca / Ra ca thực tế của nhân viên.',
+                      darkBackground: true,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    _HeaderStatPill(
+                      icon: Icons.layers_rounded,
+                      label: '${shifts.length} ca đang dùng',
+                    ),
+                    _HeaderStatPill(
+                      icon: Icons.groups_rounded,
+                      label:
+                          '$assignedStaffCount/${nonOwnerStaff.length} NV đã xếp ca',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          // ── Body ──
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Hàng nút hành động: Mẫu chia ca F&B + Thêm ca
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _applyingPack
+                            ? null
+                            : () => _applyTemplatePack(shifts),
+                        icon: _applyingPack
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.auto_awesome_rounded, size: 16),
+                        label: const Text(
+                          'Mẫu chia ca F&B',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _kNavy,
+                          side: const BorderSide(color: Color(0xFFCBD2E6)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: _applyingPack
+                          ? null
+                          : () => _showShiftEditorSheet(
+                              context: context,
+                              storeId: widget.storeId,
+                              existingShifts: shifts,
+                              onSaved: () =>
+                                  ref.invalidate(_shiftConfigsProvider),
+                            ),
+                      icon: const Icon(Icons.add_rounded, size: 17),
+                      label: const Text(
+                        'Thêm ca',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _kOrange,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                shiftsAsync.when(
+                  loading: () => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (e, _) => Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFECACA)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Không thể tải danh sách ca làm việc.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFFB91C1C),
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              ref.invalidate(_shiftConfigsProvider),
+                          child: const Text('Thử lại'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  data: (list) {
+                    if (list.isEmpty) {
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: _kCream,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFFED7AA)),
+                        ),
+                        child: const Column(
+                          children: [
+                            Icon(
+                              Icons.schedule_rounded,
+                              size: 30,
+                              color: _kOrange,
+                            ),
+                            SizedBox(height: 6),
+                            Text(
+                              'Chưa có ca làm việc nào',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: _kNavy,
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'Bấm "Mẫu chia ca F&B" để tạo nhanh 2 ca hoặc 3 ca chuẩn, hoặc tự thêm ca riêng.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12, color: _kMuted),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    return Column(
+                      children: [
+                        ShiftTimelineOverviewBar(
+                          shifts: list,
+                          now: now,
+                          unassignedStaffCount: unassignedStaffCount,
+                        ),
+                        const SizedBox(height: 12),
+                        ...list.map((s) {
+                          final assigned = nonOwnerStaff
+                              .where((m) => m.shiftConfigId == s.id)
+                              .toList();
+                          return _ShiftConfigCard(
+                            shift: s,
+                            assignedStaff: assigned,
+                            isCurrentShift: s.isCurrentShift(now),
+                            onAssignStaff: () =>
+                                _assignStaffForShift(s, allStaff, shiftsById),
+                            onEdit: () => _showShiftEditorSheet(
+                              context: context,
+                              storeId: s.storeId,
+                              existing: s,
+                              existingShifts: list,
+                              onSaved: () =>
+                                  ref.invalidate(_shiftConfigsProvider),
+                            ),
+                            onDelete: () async {
+                              try {
+                                await ShiftConfigService.deleteShift(s.id);
+                                ref.invalidate(_shiftConfigsProvider);
+                                ref.invalidate(_staffListProvider);
+                              } catch (err, st) {
+                                AppLogger.error(
+                                  'nhan_vien_screen',
+                                  'Lỗi xoá ca làm việc: $err',
+                                  err,
+                                  st,
+                                );
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Xoá ca thất bại. Hãy chụp lại báo chủ app.',
+                                      ),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                          );
+                        }),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderStatPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  const _HeaderStatPill({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: Colors.white),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// WIDGET: SHIFT CONFIG CARD (hiện rõ thời lượng, ca đang chạy, danh sách NV & xác nhận xoá)
+// ─────────────────────────────────────────────────────────────────────────────
+class _ShiftConfigCard extends StatelessWidget {
+  final ShiftConfig shift;
+  final List<StaffMember> assignedStaff;
+  final bool isCurrentShift;
+  final VoidCallback onAssignStaff;
+  final VoidCallback onEdit;
+  final Future<void> Function() onDelete;
+
+  const _ShiftConfigCard({
+    required this.shift,
+    required this.assignedStaff,
+    required this.isCurrentShift,
+    required this.onAssignStaff,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  Future<void> _confirmAndDelete(BuildContext context) async {
+    final staffNote = assignedStaff.isEmpty
+        ? 'Thao tác này sẽ ẩn ca "${shift.name}" khỏi danh sách.'
+        : 'Hiện có ${assignedStaff.length} nhân viên đang thuộc ca "${shift.name}". Sau khi xoá, các nhân viên này sẽ chuyển về chưa xếp ca.';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(
+          'Xoá ca "${shift.name}"?',
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: _kNavy,
+          ),
+        ),
+        content: Text(
+          staffNote,
+          style: const TextStyle(fontSize: 13.5, height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Huỷ'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade600),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xoá ca'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await onDelete();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = shift.colorValue;
+    final mins = shiftDurationMinutes(
+      shift.startHour,
+      shift.startMinute,
+      shift.endHour,
+      shift.endMinute,
+    );
+    final overnight = isOvernightShift(
+      shift.startHour,
+      shift.startMinute,
+      shift.endHour,
+      shift.endMinute,
+    );
+    final shiftIcon = iconForShiftTime(
+      shift.startHour,
+      shift.startMinute,
+      shift.endHour,
+      shift.endMinute,
+    );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: isCurrentShift ? c.withValues(alpha: 0.5) : _kBorder,
+          width: isCurrentShift ? 1.5 : 1,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 4, color: c),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Hàng 1: Icon + Tên + Badge đang trực + Nút Sửa/Xoá
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            width: 40,
-                            height: 40,
+                            width: 38,
+                            height: 38,
                             decoration: BoxDecoration(
                               color: c.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: Icon(
-                              Icons.schedule_rounded,
-                              color: c,
-                              size: 20,
-                            ),
+                            child: Icon(shiftIcon, color: c, size: 19),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  widget.shift.name,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    color: c,
-                                  ),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      shift.name,
+                                      style: const TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: _kNavy,
+                                      ),
+                                    ),
+                                    if (isCurrentShift)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFECFDF5),
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          border: Border.all(
+                                            color: const Color(0xFFA7F3D0),
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          'Đang trực',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF0F9D69),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
-                                Text(
-                                  widget.shift.timeLabel,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: _kMuted,
-                                  ),
+                                const SizedBox(height: 3),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      shift.timeLabel,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: c,
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF3F4F6),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        formatShiftDuration(mins),
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: _kNavy,
+                                        ),
+                                      ),
+                                    ),
+                                    if (overnight)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFFFBEB),
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(
+                                            color: const Color(0xFFFDE68A),
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          'Qua đêm',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFFB45309),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ],
                             ),
                           ),
-                          // Nút expand xem nhân viên
-                          GestureDetector(
-                            onTap: () => setState(() => _expanded = !_expanded),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _expanded
-                                    ? c.withValues(alpha: 0.08)
-                                    : Colors.grey.shade100,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: _expanded
-                                      ? c.withValues(alpha: 0.4)
-                                      : Colors.grey.shade300,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.people_alt_rounded,
-                                    size: 13,
-                                    color: _expanded ? c : _kMuted,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Nhân viên',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: _expanded ? c : _kMuted,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Icon(
-                                    _expanded
-                                        ? Icons.expand_less
-                                        : Icons.expand_more,
-                                    size: 15,
-                                    color: _expanded ? c : _kMuted,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
                           IconButton(
+                            tooltip: 'Sửa ca',
                             icon: const Icon(
                               Icons.edit_rounded,
                               size: 18,
-                              color: _kMuted,
+                              color: _kNavy,
                             ),
-                            onPressed: widget.onEdit,
+                            onPressed: onEdit,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
                               minWidth: 32,
@@ -3792,12 +4323,13 @@ class _ShiftConfigCardState extends State<_ShiftConfigCard> {
                             ),
                           ),
                           IconButton(
+                            tooltip: 'Xoá ca',
                             icon: Icon(
                               Icons.delete_outline_rounded,
                               size: 18,
-                              color: Colors.red.shade300,
+                              color: Colors.red.shade400,
                             ),
-                            onPressed: widget.onDelete,
+                            onPressed: () => _confirmAndDelete(context),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(
                               minWidth: 32,
@@ -3806,24 +4338,134 @@ class _ShiftConfigCardState extends State<_ShiftConfigCard> {
                           ),
                         ],
                       ),
-                    ),
+                      const SizedBox(height: 10),
+                      // Hàng 2: Danh sách nhân viên trong ca + nút Xếp NV
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: const Color(0xFFE5E7F0),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: assignedStaff.isEmpty
+                                  ? const Text(
+                                      'Chưa có nhân viên phụ trách ca này',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFFB45309),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    )
+                                  : Wrap(
+                                      spacing: 5,
+                                      runSpacing: 5,
+                                      children: assignedStaff.map((m) {
+                                        return Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                            border: Border.all(
+                                              color: c.withValues(alpha: 0.3),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Container(
+                                                width: 16,
+                                                height: 16,
+                                                alignment: Alignment.center,
+                                                decoration: BoxDecoration(
+                                                  color: c.withValues(
+                                                    alpha: 0.15,
+                                                  ),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                child: Text(
+                                                  m.name.isNotEmpty
+                                                      ? m.name[0].toUpperCase()
+                                                      : '?',
+                                                  style: TextStyle(
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: c,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Text(
+                                                m.name,
+                                                style: const TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: _kNavy,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton.icon(
+                              onPressed: onAssignStaff,
+                              icon: Icon(
+                                assignedStaff.isEmpty
+                                    ? Icons.person_add_alt_1_rounded
+                                    : Icons.group_rounded,
+                                size: 14,
+                              ),
+                              label: Text(
+                                assignedStaff.isEmpty
+                                    ? 'Xếp NV'
+                                    : 'Xếp NV (${assignedStaff.length})',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: c,
+                                side: BorderSide(
+                                  color: c.withValues(alpha: 0.45),
+                                ),
+                                backgroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                minimumSize: const Size(0, 32),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-            // ── Panel nhân viên (expand) ──
-            if (_expanded)
-              Container(
-                color: const Color(0xFFF8FAFC),
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-                child: _ShiftStaffPanel(
-                  shift: widget.shift,
-                  storeId: widget.storeId,
-                  accentColor: c,
-                  onChanged: widget.onRefresh,
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -4359,297 +5001,20 @@ class _ActionPermsSectionState extends ConsumerState<_ActionPermsSection> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PANEL: Danh sách nhân viên trong ca + nút thêm
-// ─────────────────────────────────────────────────────────────────────────────
-class _ShiftStaffPanel extends StatefulWidget {
-  final ShiftConfig shift;
-  final String storeId;
-  final Color accentColor;
-  final VoidCallback onChanged;
-  const _ShiftStaffPanel({
-    required this.shift,
-    required this.storeId,
-    required this.accentColor,
-    required this.onChanged,
-  });
-  @override
-  State<_ShiftStaffPanel> createState() => _ShiftStaffPanelState();
-}
-
-class _ShiftStaffPanelState extends State<_ShiftStaffPanel> {
-  List<StaffMember> _allStaff = [];
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() => _loading = true);
-    _allStaff = await StaffService.getStaffList(widget.storeId);
-    if (mounted) setState(() => _loading = false);
-  }
-
-  List<StaffMember> get _assigned =>
-      _allStaff.where((s) => s.shiftConfigId == widget.shift.id).toList();
-
-  List<StaffMember> get _unassigned => _allStaff
-      .where((s) => s.shiftConfigId != widget.shift.id && !s.isOwner)
-      .toList();
-
-  Future<void> _remove(StaffMember m) async {
-    await ShiftConfigService.assignShiftToStaff(
-      storeId: widget.storeId,
-      userId: m.userId,
-      shiftConfigId: null,
-    );
-    await _load();
-    widget.onChanged();
-  }
-
-  void _showAddPicker() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _StaffPickerSheet(
-        unassigned: _unassigned,
-        accentColor: widget.accentColor,
-        shiftName: widget.shift.name,
-        onSelect: (m) async {
-          await ShiftConfigService.assignShiftToStaff(
-            storeId: widget.storeId,
-            userId: m.userId,
-            shiftConfigId: widget.shift.id,
-          );
-          await _load();
-          widget.onChanged();
-        },
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_loading)
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: Center(
-          child: SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Divider(height: 1),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Text(
-              'Nhân viên ca này',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: widget.accentColor,
-              ),
-            ),
-            const Spacer(),
-            GestureDetector(
-              onTap: _showAddPicker,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: widget.accentColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.person_add_rounded,
-                      size: 13,
-                      color: widget.accentColor,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Thêm',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: widget.accentColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (_assigned.isEmpty)
-          Text(
-            'Chưa có nhân viên nào. Nhấn "Thêm" để gán.',
-            style: const TextStyle(fontSize: 12, color: _kMuted),
-          )
-        else
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: _assigned
-                .map(
-                  (m) => Chip(
-                    avatar: CircleAvatar(
-                      backgroundColor: widget.accentColor.withValues(
-                        alpha: 0.15,
-                      ),
-                      child: Text(
-                        m.name.isNotEmpty ? m.name[0].toUpperCase() : '?',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: widget.accentColor,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    label: Text(m.name, style: const TextStyle(fontSize: 12)),
-                    deleteIcon: const Icon(Icons.close_rounded, size: 14),
-                    onDeleted: () => _remove(m),
-                    backgroundColor: Colors.white,
-                    side: BorderSide(
-                      color: widget.accentColor.withValues(alpha: 0.3),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                  ),
-                )
-                .toList(),
-          ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// SHEET: Chọn nhân viên chưa có ca để thêm vào ca này
-// ─────────────────────────────────────────────────────────────────────────────
-class _StaffPickerSheet extends StatelessWidget {
-  final List<StaffMember> unassigned;
-  final Color accentColor;
-  final String shiftName;
-  final Future<void> Function(StaffMember) onSelect;
-  const _StaffPickerSheet({
-    required this.unassigned,
-    required this.accentColor,
-    required this.shiftName,
-    required this.onSelect,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Thêm vào $shiftName',
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w900,
-              color: _kNavy,
-            ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Chọn nhân viên chưa được phân ca',
-            style: TextStyle(fontSize: 12, color: _kMuted),
-          ),
-          const SizedBox(height: 16),
-          if (unassigned.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(
-                child: Text(
-                  'Tất cả nhân viên đã có ca rồi 🎉',
-                  style: TextStyle(color: _kMuted, fontSize: 13),
-                ),
-              ),
-            )
-          else
-            ...unassigned.map(
-              (m) => ListTile(
-                onTap: () async {
-                  Navigator.pop(context);
-                  await onSelect(m);
-                },
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  backgroundColor: accentColor.withValues(alpha: 0.12),
-                  child: Text(
-                    m.name.isNotEmpty ? m.name[0].toUpperCase() : '?',
-                    style: TextStyle(
-                      color: accentColor,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                title: Text(
-                  m.name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-                subtitle: Text(
-                  StaffService.isUnassignedRole(m.role)
-                      ? 'Chưa phân vai trò'
-                      : m.role,
-                  style: const TextStyle(fontSize: 12, color: _kMuted),
-                ),
-                trailing: Icon(Icons.add_circle_rounded, color: accentColor),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// SHEET: THÊM / SỬA CA
+// SHEET: THÊM / SỬA CA (Thiết kế lại F&B thực tế + Bộ chọn giờ hiện đại)
 // ─────────────────────────────────────────────────────────────────────────────
 class _ShiftFormSheet extends StatefulWidget {
   final String storeId;
   final ShiftConfig? existing;
+  final List<ShiftConfig> existingShifts;
   final VoidCallback onSaved;
+  final bool isDialog;
   const _ShiftFormSheet({
     required this.storeId,
     this.existing,
+    this.existingShifts = const [],
     required this.onSaved,
+    this.isDialog = false,
   });
   @override
   State<_ShiftFormSheet> createState() => _ShiftFormSheetState();
@@ -4663,13 +5028,7 @@ class _ShiftFormSheetState extends State<_ShiftFormSheet> {
   String? _errorMsg;
   bool _saving = false;
 
-  // 4 ca gợi ý
-  static const _presets = [
-    (name: 'Ca Sáng', sh: 6, sm: 0, eh: 14, em: 0, c: '#0EA5E9'),
-    (name: 'Ca Chiều', sh: 14, sm: 0, eh: 22, em: 0, c: '#F59E0B'),
-    (name: 'Ca Tối', sh: 17, sm: 0, eh: 23, em: 0, c: '#8B5CF6'),
-    (name: 'Ca Khuya', sh: 22, sm: 0, eh: 6, em: 0, c: '#1C2151'),
-  ];
+  static const _quickDurations = <int>[4, 5, 6, 8, 9, 10, 12];
 
   static const _colors = [
     '#0EA5E9',
@@ -4688,10 +5047,13 @@ class _ShiftFormSheetState extends State<_ShiftFormSheet> {
     final e = widget.existing;
     _nameCtrl = TextEditingController(text: e?.name ?? '');
     _startTime = TimeOfDay(
-      hour: e?.startHour ?? 6,
+      hour: e?.startHour ?? 7,
       minute: e?.startMinute ?? 0,
     );
-    _endTime = TimeOfDay(hour: e?.endHour ?? 14, minute: e?.endMinute ?? 0);
+    _endTime = TimeOfDay(
+      hour: e?.endHour ?? 12,
+      minute: e?.endMinute ?? 0,
+    );
     _color = e?.color ?? '#0EA5E9';
   }
 
@@ -4701,39 +5063,75 @@ class _ShiftFormSheetState extends State<_ShiftFormSheet> {
     super.dispose();
   }
 
-  Color _parse(String hex) {
-    try {
-      return Color(int.parse('FF${hex.replaceAll('#', '')}', radix: 16));
-    } catch (_) {
-      return const Color(0xFF0EA5E9);
-    }
-  }
-
-  void _applyPreset(int i) {
-    final p = _presets[i];
+  void _applyPreset(ShiftPresetOption p) {
+    HapticFeedback.selectionClick();
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _nameCtrl.text = p.name;
-      _startTime = TimeOfDay(hour: p.sh, minute: p.sm);
-      _endTime = TimeOfDay(hour: p.eh, minute: p.em);
-      _color = p.c;
+      _startTime = TimeOfDay(hour: p.startHour, minute: p.startMinute);
+      _endTime = TimeOfDay(hour: p.endHour, minute: p.endMinute);
+      _color = p.color;
+      _errorMsg = null;
+    });
+  }
+
+  void _applyQuickDuration(int hours) {
+    HapticFeedback.selectionClick();
+    final next = addMinutesToTime(
+      _startTime.hour,
+      _startTime.minute,
+      hours * 60,
+    );
+    setState(() {
+      _endTime = TimeOfDay(hour: next.hour, minute: next.minute);
       _errorMsg = null;
     });
   }
 
   Future<void> _pickTime(bool isStart) async {
-    final picked = await showTimePicker(
+    FocusManager.instance.primaryFocus?.unfocus();
+    final accent = parseShiftHexColor(_color);
+    final picked = await showFnbTimePicker(
       context: context,
       initialTime: isStart ? _startTime : _endTime,
+      title: isStart ? 'Giờ bắt đầu ca' : 'Giờ kết thúc ca',
+      subtitle: isStart
+          ? 'Mốc giờ mở ca theo định dạng 24 giờ'
+          : 'Chọn giờ đóng ca hoặc bấm nhanh +4h / +5h / +8h',
+      isEndPicker: !isStart,
+      referenceStartTime: isStart ? null : _startTime,
+      pairedEndTime: isStart ? _endTime : null,
+      accentColor: accent,
     );
-    if (picked != null) {
-      setState(() => isStart ? _startTime = picked : _endTime = picked);
+    if (picked != null && mounted) {
+      setState(() {
+        if (isStart) {
+          _startTime = picked;
+        } else {
+          _endTime = picked;
+        }
+        _errorMsg = null;
+      });
     }
   }
 
   Future<void> _save() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
       setState(() => _errorMsg = 'Vui lòng nhập tên ca');
+      return;
+    }
+    if (shiftDurationMinutes(
+          _startTime.hour,
+          _startTime.minute,
+          _endTime.hour,
+          _endTime.minute,
+        ) <=
+        0) {
+      setState(
+        () => _errorMsg = 'Giờ bắt đầu và giờ kết thúc không được trùng nhau',
+      );
       return;
     }
     if (widget.storeId.isEmpty) {
@@ -4785,284 +5183,553 @@ class _ShiftFormSheetState extends State<_ShiftFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        20,
-        20,
-        MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              widget.existing == null ? 'Thêm ca làm việc' : 'Sửa ca',
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-                color: _kNavy,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Chọn nhanh hoặc tự nhập tên ca',
-              style: TextStyle(fontSize: 12, color: _kMuted),
-            ),
-            const SizedBox(height: 12),
+    final accent = parseShiftHexColor(_color);
+    final durationMins = shiftDurationMinutes(
+      _startTime.hour,
+      _startTime.minute,
+      _endTime.hour,
+      _endTime.minute,
+    );
+    final overlaps = findOverlapsForDraft(
+      existingShifts: widget.existingShifts,
+      editingShiftId: widget.existing?.id,
+      draftName: _nameCtrl.text,
+      startHour: _startTime.hour,
+      startMinute: _startTime.minute,
+      endHour: _endTime.hour,
+      endMinute: _endTime.minute,
+    );
+    final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
 
-            // ── 4 Chips gợi ý ──
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: List.generate(_presets.length, (i) {
-                final p = _presets[i];
-                final isSelected = _nameCtrl.text == p.name;
-                final c = _parse(p.c);
-                return GestureDetector(
-                  onTap: () => _applyPreset(i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? c.withValues(alpha: 0.12)
-                          : Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isSelected ? c : Colors.grey.shade300,
-                        width: isSelected ? 1.5 : 1,
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: widget.isDialog
+            ? BorderRadius.circular(24)
+            : const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: viewInsets),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // ── Header gọn + nút ! + nút X ──
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
+                child: Column(
+                  children: [
+                    if (!widget.isDialog)
+                      Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
                       ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    Row(
                       children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: c,
-                            shape: BoxShape.circle,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.existing == null
+                                    ? 'Thêm ca làm việc'
+                                    : 'Sửa ca làm việc',
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w900,
+                                  color: _kNavy,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              const Text(
+                                'Chọn mẫu F&B có sẵn hoặc chỉnh khung giờ theo quán',
+                                style: TextStyle(fontSize: 12, color: _kMuted),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          p.name,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: isSelected ? c : _kMuted,
+                        const ShiftInfoHintButton(
+                          title: 'Thiết lập khung giờ ca',
+                          whatIsIt:
+                              'Định nghĩa tên ca và khoảng giờ hoạt động (24h). Nếu giờ kết thúc nhỏ hơn giờ bắt đầu (VD 22:00 → 06:00), hệ thống tự nhận là ca qua đêm sang ngày hôm sau.',
+                          tip:
+                              'Chọn nhanh theo khung giờ quán hay dùng (Ca Sáng 07:00–12:00, Ca Chiều 12:00–17:00, Ca Tối 17:00–22:00) hoặc chọn Giờ bắt đầu rồi bấm +4h / +5h / +8h.',
+                        ),
+                        IconButton(
+                          tooltip: 'Đóng',
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: _kMuted,
+                            size: 20,
                           ),
                         ),
                       ],
                     ),
-                  ),
-                );
-              }),
-            ),
-            const SizedBox(height: 16),
-
-            // ── Tên ca (tự nhập) ──
-            TextField(
-              controller: _nameCtrl,
-              onChanged: (_) =>
-                  setState(() {}), // để chips cập nhật selected state
-              decoration: InputDecoration(
-                labelText: 'Tên ca',
-                hintText: 'VD: Ca sáng, Ca theo yêu cầu...',
-                prefixIcon: const Icon(Icons.schedule_rounded),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  ],
                 ),
-                errorText: _errorMsg,
               ),
-            ),
-            const SizedBox(height: 14),
+              const Divider(height: 1, color: _kBorder),
 
-            // ── Giờ bắt đầu / kết thúc ──
-            Row(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => _pickTime(true),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        border: Border.all(color: Colors.grey.shade300),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Bắt đầu',
-                            style: TextStyle(fontSize: 11, color: _kMuted),
+              // ── Body cuộn mượt ──
+              Flexible(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Banner lỗi inline
+                      if (_errorMsg != null) ...[
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: const Color(0xFFFECACA),
+                            ),
                           ),
-                          const SizedBox(height: 4),
-                          Row(
+                          child: Row(
                             children: [
                               const Icon(
-                                Icons.play_arrow_rounded,
+                                Icons.error_outline_rounded,
                                 size: 16,
-                                color: _kNavy,
+                                color: Color(0xFFB91C1C),
                               ),
-                              const SizedBox(width: 4),
-                              Text(
-                                _startTime.format(context),
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: _kNavy,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _errorMsg!,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFFB91C1C),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                const Icon(Icons.arrow_forward_rounded, color: _kMuted),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => _pickTime(false),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        border: Border.all(color: Colors.grey.shade300),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Kết thúc',
-                            style: TextStyle(fontSize: 11, color: _kMuted),
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.stop_rounded,
-                                size: 16,
-                                color: _kNavy,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                _endTime.format(context),
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: _kNavy,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            // ── Màu ──
-            const Text(
-              'Màu ca',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: _kMuted,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: _colors.map((hex) {
-                final selected = hex == _color;
-                return GestureDetector(
-                  onTap: () => setState(() => _color = hex),
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: _parse(hex),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: selected ? _kNavy : Colors.transparent,
-                        width: 3,
-                      ),
-                    ),
-                    child: selected
-                        ? const Icon(
-                            Icons.check_rounded,
-                            color: Colors.white,
-                            size: 16,
-                          )
-                        : null,
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 20),
-
-            // ── Nút lưu ──
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _saving ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _kNavy,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: _saving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
                         ),
-                      )
-                    : Text(
-                        widget.existing == null ? '✓ Tạo ca' : '✓ Lưu thay đổi',
-                        style: const TextStyle(
-                          fontSize: 15,
+                      ],
+
+                      // 1. Mẫu ca F&B thực tế (hiện rõ khung giờ trên chip)
+                      const Text(
+                        'Chọn nhanh mẫu ca F&B',
+                        style: TextStyle(
+                          fontSize: 12,
                           fontWeight: FontWeight.w800,
+                          color: _kNavy,
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 7,
+                        runSpacing: 7,
+                        children: kSingleShiftPresets.map((p) {
+                          final isSelected =
+                              _nameCtrl.text.trim().toLowerCase() ==
+                                  p.name.toLowerCase() &&
+                              _startTime.hour == p.startHour &&
+                              _startTime.minute == p.startMinute &&
+                              _endTime.hour == p.endHour &&
+                              _endTime.minute == p.endMinute;
+                          final c = parseShiftHexColor(p.color);
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => _applyPreset(p),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? c.withValues(alpha: 0.12)
+                                    : const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? c
+                                      : const Color(0xFFE5E7F0),
+                                  width: isSelected ? 1.5 : 1,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color: c,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    p.name,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: isSelected ? c : _kNavy,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    p.timeRangeLabel,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: isSelected
+                                          ? c.withValues(alpha: 0.85)
+                                          : _kMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // 2. Tên ca
+                      TextField(
+                        controller: _nameCtrl,
+                        onTapOutside: (_) =>
+                            FocusManager.instance.primaryFocus?.unfocus(),
+                        onChanged: (_) => setState(() => _errorMsg = null),
+                        decoration: InputDecoration(
+                          labelText: 'Tên ca',
+                          hintText: 'VD: Ca Sáng, Ca Trưa, Ca Gãy Tối...',
+                          prefixIcon: Icon(
+                            iconForShiftTime(
+                              _startTime.hour,
+                              _startTime.minute,
+                              _endTime.hour,
+                              _endTime.minute,
+                            ),
+                            color: accent,
+                          ),
+                          filled: true,
+                          fillColor: const Color(0xFFF8FAFC),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFE5E7F0),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // 3. Khung giờ ca + Bộ chọn giờ F&B + Chọn nhanh số tiếng
+                      const Row(
+                        children: [
+                          Text(
+                            'Khung giờ làm việc (24h)',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: _kNavy,
+                            ),
+                          ),
+                          Spacer(),
+                          Text(
+                            'Chạm vào giờ để đổi',
+                            style: TextStyle(fontSize: 11, color: _kMuted),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _ShiftTimeTile(
+                              key: const ValueKey('shift_start_time_btn'),
+                              label: 'Giờ bắt đầu',
+                              timeText: formatTime24(
+                                _startTime.hour,
+                                _startTime.minute,
+                              ),
+                              icon: Icons.play_arrow_rounded,
+                              accent: accent,
+                              onTap: () => _pickTime(true),
+                            ),
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 8),
+                            child: Icon(
+                              Icons.arrow_forward_rounded,
+                              color: _kMuted,
+                              size: 18,
+                            ),
+                          ),
+                          Expanded(
+                            child: _ShiftTimeTile(
+                              key: const ValueKey('shift_end_time_btn'),
+                              label: 'Giờ kết thúc',
+                              timeText: formatTime24(
+                                _endTime.hour,
+                                _endTime.minute,
+                              ),
+                              icon: Icons.stop_rounded,
+                              accent: accent,
+                              onTap: () => _pickTime(false),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+
+                      // Thanh chọn nhanh thời lượng ca từ giờ bắt đầu
+                      Row(
+                        children: [
+                          const Text(
+                            'Độ dài nhanh:',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: _kMuted,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: _quickDurations.map((hrs) {
+                                  final selected = durationMins == hrs * 60;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(8),
+                                      onTap: () => _applyQuickDuration(hrs),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: selected
+                                              ? _kOrange
+                                              : const Color(0xFFFFF8F0),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          border: Border.all(
+                                            color: selected
+                                                ? _kOrange
+                                                : const Color(0xFFFED7AA),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '${hrs}h',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
+                                            color: selected
+                                                ? Colors.white
+                                                : const Color(0xFF9A3412),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+
+                      // Preview thanh 24h + thời lượng + cảnh báo qua đêm / giao ca
+                      ShiftDraftTimelinePreview(
+                        startHour: _startTime.hour,
+                        startMinute: _startTime.minute,
+                        endHour: _endTime.hour,
+                        endMinute: _endTime.minute,
+                        accentColor: accent,
+                        overlaps: overlaps,
+                      ),
+                      const SizedBox(height: 14),
+
+                      // 4. Màu nhận diện ca
+                      const Text(
+                        'Màu nhận diện ca',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: _kNavy,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 9,
+                        runSpacing: 8,
+                        children: _colors.map((hex) {
+                          final selected = hex == _color;
+                          return GestureDetector(
+                            onTap: () => setState(() => _color = hex),
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: parseShiftHexColor(hex),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: selected
+                                      ? _kNavy
+                                      : Colors.transparent,
+                                  width: 2.5,
+                                ),
+                              ),
+                              child: selected
+                                  ? const Icon(
+                                      Icons.check_rounded,
+                                      color: Colors.white,
+                                      size: 16,
+                                    )
+                                  : null,
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
+
+              // ── Sticky Save Button ──
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(top: BorderSide(color: _kBorder)),
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: FilledButton.icon(
+                    onPressed: _saving ? null : _save,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _kNavy,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: _saving
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Icon(Icons.check_rounded, size: 19),
+                    label: Text(
+                      widget.existing == null
+                          ? 'Tạo ca làm việc'
+                          : 'Lưu thay đổi',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShiftTimeTile extends StatelessWidget {
+  final String label;
+  final String timeText;
+  final IconData icon;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _ShiftTimeTile({
+    super.key,
+    required this.label,
+    required this.timeText,
+    required this.icon,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFF8FAFC),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFFDDE2EE)),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 14, color: accent),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: _kMuted,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.expand_more_rounded,
+                    size: 16,
+                    color: accent.withValues(alpha: 0.75),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                timeText,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: _kNavy,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

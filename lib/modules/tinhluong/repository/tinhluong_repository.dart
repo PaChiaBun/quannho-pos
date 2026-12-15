@@ -729,18 +729,7 @@ class TinhLuongRepository {
           continue;
         }
 
-        final shift = ShiftRecord(
-          id: m['id'] as String,
-          userId: uid,
-          userName: 'NV',
-          clockIn: DateTime.parse(m['clock_in'] as String),
-          clockOut: DateTime.parse(m['clock_out'] as String),
-          source: m['source'] as String? ?? 'app',
-          note: m['note'] as String? ?? '',
-          isOtApproved: m['is_ot_approved'] as bool? ?? false,
-          isForgotClockout: m['is_forgot_clockout'] as bool? ?? false,
-          isManagerOverridden: m['is_manager_overridden'] as bool? ?? false,
-        );
+        final shift = ShiftRecord.fromMap(m, userName: 'NV');
 
         final cfg = configMap[uid];
         final calc = calculateSingleShiftEarnings(shift: shift, config: cfg);
@@ -1209,7 +1198,7 @@ class TinhLuongRepository {
 
       final rows = await _sb
           .from('staff_shifts')
-          .select('user_id, clock_in, clock_out, is_late, late_minutes')
+          .select('*')
           .eq('store_id', storeId)
           .gte('clock_in', fromUtc.toIso8601String())
           .lt('clock_in', toUtc.toIso8601String())
@@ -1241,12 +1230,38 @@ class TinhLuongRepository {
       for (final row in rows) {
         final r = row;
         final userId = r['user_id'] as String;
-        // is_late/late_minutes: cột mới thêm, dùng null-safe
         final isLate = (r['is_late'] as bool?) ?? false;
+        final lateWaived = (r['late_waived'] as bool?) ?? false;
         final lateMin = (r['late_minutes'] as num?)?.toInt() ?? 0;
+        final adjMin = (r['time_adjustment_minutes'] as num?)?.toInt() ?? 0;
+        final isOtApproved = (r['is_ot_approved'] as bool?) ?? false;
+        final isOverridden = (r['is_manager_overridden'] as bool?) ?? false;
+        final isForgot =
+            ((r['is_forgot_clockout'] as bool?) ?? false) ||
+            r['auto_closed_at'] != null;
         final clockIn = DateTime.parse(r['clock_in'] as String).toLocal();
         final clockOut = DateTime.parse(r['clock_out'] as String).toLocal();
-        final hours = clockOut.difference(clockIn).inMinutes / 60.0;
+        final rawMins = clockOut.difference(clockIn).inMinutes;
+        final billableMins = (rawMins + adjMin).clamp(0, 24 * 60);
+        final rawHours = billableMins / 60.0;
+        if (rawHours <= 0) continue;
+        // Bảo vệ tính lương: không tự cộng OT khi chưa được duyệt; ca quên chốt chưa điều chỉnh chặn tối đa ở ngưỡng thường
+        final cappedAsForgot = (isForgot || (rawMins / 60.0) >= 14.0) && !isOverridden;
+        final double countedRegular;
+        final double countedOt;
+        if (cappedAsForgot || !isOtApproved) {
+          countedRegular = rawHours > otThresholdHours
+              ? otThresholdHours
+              : rawHours;
+          countedOt = 0.0;
+        } else {
+          countedRegular = rawHours > otThresholdHours
+              ? otThresholdHours
+              : rawHours;
+          countedOt = rawHours > otThresholdHours
+              ? (rawHours - otThresholdHours)
+              : 0.0;
+        }
         // Ngày làm duy nhất (local date string)
         final dateStr =
             '${clockIn.year}-${clockIn.month.toString().padLeft(2, '0')}-${clockIn.day.toString().padLeft(2, '0')}';
@@ -1258,13 +1273,10 @@ class TinhLuongRepository {
         );
         workDaysByUser.putIfAbsent(userId, () => {}).add(dateStr);
 
-        s.totalHours += hours;
-        if (isLate) s.lateCount++;
-        if (lateMin > 0) s.totalLateMinutes += lateMin;
-        // OT: giờ vượt ngưỡng trong ngày
-        if (hours > otThresholdHours) {
-          s.overtimeHours += (hours - otThresholdHours);
-        }
+        s.totalHours += countedRegular;
+        s.overtimeHours += countedOt;
+        if (isLate && !lateWaived) s.lateCount++;
+        if (lateMin > 0 && !lateWaived) s.totalLateMinutes += lateMin;
       }
 
       // Gán workDays từ số ngày unique
@@ -1300,7 +1312,7 @@ class TinhLuongRepository {
     try {
       final rows = await _sb
           .from('staff_shifts')
-          .select('user_id, clock_in, clock_out, is_late, late_minutes')
+          .select('*')
           .eq('store_id', storeId)
           .gte('clock_in', fromUtc.toIso8601String())
           .lt('clock_in', toUtc.toIso8601String())
@@ -1329,21 +1341,36 @@ class TinhLuongRepository {
     final workDays = <String>{};
     for (final r in rows) {
       final isLate = (r['is_late'] as bool?) ?? false;
+      final lateWaived = (r['late_waived'] as bool?) ?? false;
       final lateMin = (r['late_minutes'] as num?)?.toInt() ?? 0;
+      final adjMin = (r['time_adjustment_minutes'] as num?)?.toInt() ?? 0;
+      final isOtApproved = (r['is_ot_approved'] as bool?) ?? false;
+      final isOverridden = (r['is_manager_overridden'] as bool?) ?? false;
+      final isForgot =
+          ((r['is_forgot_clockout'] as bool?) ?? false) ||
+          r['auto_closed_at'] != null;
       final clockIn = DateTime.parse(r['clock_in'] as String).toLocal();
       final clockOut = DateTime.parse(r['clock_out'] as String).toLocal();
-      final hours = clockOut.difference(clockIn).inMinutes / 60.0;
+      final rawMins = clockOut.difference(clockIn).inMinutes;
+      final billableMins = (rawMins + adjMin).clamp(0, 24 * 60);
+      final rawHours = billableMins / 60.0;
+      if (rawHours <= 0) continue;
+      final cappedAsForgot = (isForgot || (rawMins / 60.0) >= 14.0) && !isOverridden;
+      final countedRegular = rawHours > otThresholdHours
+          ? otThresholdHours
+          : rawHours;
+      final countedOt = (!cappedAsForgot && isOtApproved && rawHours > otThresholdHours)
+          ? (rawHours - otThresholdHours)
+          : 0.0;
       final dateStr =
           '${clockIn.year}-'
           '${clockIn.month.toString().padLeft(2, '0')}-'
           '${clockIn.day.toString().padLeft(2, '0')}';
       workDays.add(dateStr);
-      s.totalHours += hours;
-      if (isLate) s.lateCount++;
-      if (lateMin > 0) s.totalLateMinutes += lateMin;
-      if (hours > otThresholdHours) {
-        s.overtimeHours += (hours - otThresholdHours);
-      }
+      s.totalHours += countedRegular;
+      s.overtimeHours += countedOt;
+      if (isLate && !lateWaived) s.lateCount++;
+      if (lateMin > 0 && !lateWaived) s.totalLateMinutes += lateMin;
     }
     s.workDays = workDays.length.toDouble();
     return s;
@@ -1450,17 +1477,44 @@ class TinhLuongRepository {
     required ShiftRecord shift,
     StaffSalaryConfig? config,
     ShiftTemplate? template,
+    bool includeRunningShift = false,
+    DateTime? now,
   }) {
-    if (shift.clockOut == null) {
-      return const SingleShiftEarnings(
+    final hasConfig = config != null;
+    final effectiveNow = now ?? DateTime.now();
+    final isRunning = shift.clockOut == null;
+
+    if (isRunning && !includeRunningShift) {
+      return SingleShiftEarnings(
         regularPay: 0,
         overtimePay: 0,
         deductionLate: 0,
         netPay: 0,
         totalHours: 0,
         overtimeHours: 0,
-        penaltyReasons: [],
-        bonusReasons: [],
+        penaltyReasons: const [],
+        bonusReasons: const [],
+        hasSalaryConfig: hasConfig,
+        isRunningEstimate: false,
+      );
+    }
+
+    final effectiveEnd = shift.clockOut ?? effectiveNow;
+    final rawDuration = effectiveEnd.difference(shift.clockIn);
+    if (isRunning && rawDuration.inHours >= 14) {
+      return SingleShiftEarnings(
+        regularPay: 0,
+        overtimePay: 0,
+        deductionLate: 0,
+        netPay: 0,
+        totalHours: 0,
+        overtimeHours: 0,
+        penaltyReasons: const [
+          '🔴 Ca mở quá 14h (quên chốt) - tạm không tính tiền chờ Quản lý xác nhận',
+        ],
+        bonusReasons: const [],
+        hasSalaryConfig: hasConfig,
+        isRunningEstimate: true,
       );
     }
 
@@ -1471,22 +1525,36 @@ class TinhLuongRepository {
         ? configuredHourlyRate
         : (configuredHourlyRate > 0 ? configuredHourlyRate : 25000.0);
     final dailyRate = config?.dailyRate ?? 0;
+    final expectedDays = (config?.expectedDays ?? 26) > 0
+        ? (config?.expectedDays ?? 26)
+        : 26;
     final otThreshold = config?.otThresholdHours ?? 8.0;
     final otMultiplier = config?.otMultiplier ?? 1.5;
     final perLatePenalty = config?.deductionPerLate ?? 20000.0;
 
-    final duration = shift.clockOut!.difference(shift.clockIn);
-    final totalHours = duration.inMinutes / 60.0;
+    final rawMinutes = rawDuration.isNegative ? 0 : rawDuration.inMinutes;
+    final billableMinutes = (rawMinutes + shift.timeAdjustmentMinutes).clamp(
+      0,
+      24 * 60,
+    );
+    final totalHours = billableMinutes / 60.0;
     if (totalHours <= 0) {
-      return const SingleShiftEarnings(
+      return SingleShiftEarnings(
         regularPay: 0,
         overtimePay: 0,
         deductionLate: 0,
         netPay: 0,
         totalHours: 0,
         overtimeHours: 0,
-        penaltyReasons: [],
-        bonusReasons: [],
+        penaltyReasons: shift.timeAdjustmentMinutes < 0
+            ? [
+                '🛠️ Điều chỉnh thời gian ${shift.adjustmentMinutesLabel}'
+                    '${shift.lastAdjustmentReason != null && shift.lastAdjustmentReason!.trim().isNotEmpty ? " (${shift.lastAdjustmentReason!.trim()})" : ""}',
+              ]
+            : const [],
+        bonusReasons: const [],
+        hasSalaryConfig: hasConfig,
+        isRunningEstimate: isRunning,
       );
     }
 
@@ -1504,14 +1572,16 @@ class TinhLuongRepository {
         overtimePay = overtimeHours * hourlyRate * otMultiplier;
         break;
       case 'M2': // Cố định tháng
-        final rate = baseSalary > 0 ? (baseSalary / 26 / 8) : hourlyRate;
+        final rate = baseSalary > 0
+            ? (baseSalary / expectedDays / 8)
+            : hourlyRate;
         regularPay = regularHours * rate;
         overtimePay = overtimeHours * rate * otMultiplier;
         break;
       case 'M3': // Cố định + OT giờ
         final rate = hourlyRate > 0
             ? hourlyRate
-            : (baseSalary > 0 ? (baseSalary / 26 / 8) : 25000.0);
+            : (baseSalary > 0 ? (baseSalary / expectedDays / 8) : 25000.0);
         regularPay = regularHours * rate;
         overtimePay = overtimeHours * rate * otMultiplier;
         break;
@@ -1524,7 +1594,7 @@ class TinhLuongRepository {
         break;
       case 'M5': // Tùy chỉnh: cộng các thành phần có giá trị
         final baseRate = baseSalary > 0
-            ? baseSalary / (config?.expectedDays ?? 26) / 8
+            ? baseSalary / expectedDays / 8
             : 0.0;
         final dailyHourlyRate = dailyRate > 0 ? dailyRate / 8 : 0.0;
         regularPay = regularHours * (baseRate + hourlyRate + dailyHourlyRate);
@@ -1542,8 +1612,8 @@ class TinhLuongRepository {
     final List<String> bonusReasons = [];
     double deductionLate = 0;
 
-    // Check Late via template
-    if (template != null) {
+    // Check Late via template (hoặc cờ is_late lưu trong DB khi không truyền template)
+    if (template != null && !shift.lateWaived) {
       final startH = template.startHour;
       final startM = template.startMinute;
       final graceM = template.lateGraceMinutes;
@@ -1565,27 +1635,53 @@ class TinhLuongRepository {
         );
       }
 
-      // Check Early Leave
-      final endH = template.endHour;
-      final endM = template.endMinute;
-      final expectedEnd = DateTime(
-        shiftDate.year,
-        shiftDate.month,
-        shiftDate.day,
-        endH,
-        endM,
-      );
-      final clockOutLocal = shift.clockOut!.toLocal();
-      if (clockOutLocal.isBefore(expectedEnd)) {
-        final earlyMinutes = expectedEnd.difference(clockOutLocal).inMinutes;
-        if (earlyMinutes > 5) {
-          final earlyPenalty = perLatePenalty > 0 ? perLatePenalty : 10000.0;
-          deductionLate += earlyPenalty;
-          penaltyReasons.add(
-            'Về sớm ${earlyMinutes}p - Khấu trừ ${earlyPenalty.toStringAsFixed(0)}đ',
-          );
+      // Check Early Leave (chỉ xét khi ca đã chốt)
+      if (shift.clockOut != null) {
+        final endH = template.endHour;
+        final endM = template.endMinute;
+        final expectedEnd = DateTime(
+          shiftDate.year,
+          shiftDate.month,
+          shiftDate.day,
+          endH,
+          endM,
+        );
+        final clockOutLocal = shift.clockOut!.toLocal();
+        if (clockOutLocal.isBefore(expectedEnd)) {
+          final earlyMinutes = expectedEnd.difference(clockOutLocal).inMinutes;
+          if (earlyMinutes > 5) {
+            final earlyPenalty = perLatePenalty > 0 ? perLatePenalty : 10000.0;
+            deductionLate += earlyPenalty;
+            penaltyReasons.add(
+              'Về sớm ${earlyMinutes}p - Khấu trừ ${earlyPenalty.toStringAsFixed(0)}đ',
+            );
+          }
         }
       }
+    } else if (shift.isLate && !shift.lateWaived && perLatePenalty > 0) {
+      deductionLate += perLatePenalty;
+      final lateLabel = shift.lateMinutes > 0
+          ? 'Đi muộn ${shift.lateMinutes}p'
+          : 'Đi muộn';
+      penaltyReasons.add(
+        '$lateLabel - Khấu trừ ${perLatePenalty.toStringAsFixed(0)}đ',
+      );
+    } else if (shift.isLate && shift.lateWaived) {
+      bonusReasons.add('✓ Quản lý đã miễn phạt đi muộn');
+    }
+
+    if (shift.timeAdjustmentMinutes > 0) {
+      final who = shift.lastAdjustedByName ?? shift.overrideBy ?? 'Quản lý';
+      final why = shift.lastAdjustmentReason ?? shift.overrideReason;
+      bonusReasons.add(
+        '🛠️ Cộng ${shift.adjustmentMinutesLabel} ($who)${why != null && why.trim().isNotEmpty ? ": ${why.trim()}" : ""}',
+      );
+    } else if (shift.timeAdjustmentMinutes < 0) {
+      final who = shift.lastAdjustedByName ?? shift.overrideBy ?? 'Quản lý';
+      final why = shift.lastAdjustmentReason ?? shift.overrideReason;
+      penaltyReasons.add(
+        '🛠️ Trừ ${shift.adjustmentMinutesLabel} ($who)${why != null && why.trim().isNotEmpty ? ": ${why.trim()}" : ""}',
+      );
     }
 
     if (overtimeHours > 0) {
@@ -1600,20 +1696,22 @@ class TinhLuongRepository {
       }
     }
 
-    if (shift.isManagerOverridden) {
+    if (shift.isManagerOverridden && shift.timeAdjustmentMinutes == 0) {
       bonusReasons.add(
         '🛡️ Điều chỉnh bởi ${shift.overrideBy ?? "Quản lý"}: ${shift.overrideReason ?? "Khôi phục 100% lương"}',
       );
     }
 
-    final isForgotClockout = shift.checkIsForgotClockout;
+    final isForgotClockout = !isRunning && shift.checkIsForgotClockout;
     if (isForgotClockout) {
       final activeOtForForgot = shift.isOtApproved ? overtimePay : 0.0;
       final grossBeforePenalty = regularPay + activeOtForForgot;
       final forgotPenalty = grossBeforePenalty * 0.5;
       deductionLate += forgotPenalty;
       penaltyReasons.add(
-        '🔴 Quên chốt ca (Ca > 14h) - Khấu trừ 50% tiền ca (-${forgotPenalty.toStringAsFixed(0)}đ)',
+        shift.isAutoClosed
+            ? '🤖 Hệ thống tự cắt ca do quên ra ca - Tạm trừ 50% (-${forgotPenalty.toStringAsFixed(0)}đ) chờ Quản lý xác nhận'
+            : '🔴 Quên chốt ca (Ca > 14h) - Khấu trừ 50% tiền ca (-${forgotPenalty.toStringAsFixed(0)}đ)',
       );
     }
 
@@ -1630,6 +1728,8 @@ class TinhLuongRepository {
       overtimeHours: overtimeHours,
       penaltyReasons: penaltyReasons,
       bonusReasons: bonusReasons,
+      hasSalaryConfig: hasConfig,
+      isRunningEstimate: isRunning,
     );
   }
 
@@ -1649,12 +1749,23 @@ class TinhLuongRepository {
       59,
     );
 
-    final config = await StaffSalaryConfigRepo.fetchByUserId(userId);
-    final shifts = await StaffService.getShifts(
-      storeId: storeId,
-      userId: userId,
-      limit: 300,
-    );
+    final loaded = await Future.wait<dynamic>([
+      StaffSalaryConfigRepo.fetchByUserId(userId),
+      StaffService.getShifts(
+        storeId: storeId,
+        userId: userId,
+        limit: 300,
+      ),
+      StaffService.getShiftAdjustments(
+        storeId: storeId,
+        userId: userId,
+        limit: 200,
+      ),
+    ]);
+
+    final config = loaded[0] as StaffSalaryConfig?;
+    final shifts = loaded[1] as List<ShiftRecord>;
+    final allLogs = loaded[2] as List<ShiftAdjustmentLog>;
 
     final monthlyShifts = shifts.where((s) {
       final dt = s.clockIn.toLocal();
@@ -1662,6 +1773,11 @@ class TinhLuongRepository {
           dt.isBefore(endOfMonth.add(const Duration(seconds: 1))) &&
           s.clockOut != null;
     }).toList();
+
+    final Map<String, List<ShiftAdjustmentLog>> logsByShift = {};
+    for (final log in allLogs) {
+      logsByShift.putIfAbsent(log.shiftId, () => []).add(log);
+    }
 
     double totalEarnings = 0;
     double totalHours = 0;
@@ -1683,6 +1799,8 @@ class TinhLuongRepository {
       totalDeductions: totalDeductions,
       totalBonus: totalBonus,
       shifts: monthlyShifts,
+      config: config,
+      adjustmentsByShiftId: logsByShift,
     );
   }
 }
@@ -1698,6 +1816,8 @@ class SingleShiftEarnings {
   final double overtimeHours;
   final List<String> penaltyReasons;
   final List<String> bonusReasons;
+  final bool hasSalaryConfig;
+  final bool isRunningEstimate;
 
   const SingleShiftEarnings({
     required this.regularPay,
@@ -1708,6 +1828,8 @@ class SingleShiftEarnings {
     required this.overtimeHours,
     required this.penaltyReasons,
     required this.bonusReasons,
+    this.hasSalaryConfig = true,
+    this.isRunningEstimate = false,
   });
 }
 
@@ -1718,6 +1840,8 @@ class RealtimeMonthlyEarnings {
   final double totalDeductions;
   final double totalBonus;
   final List<ShiftRecord> shifts;
+  final StaffSalaryConfig? config;
+  final Map<String, List<ShiftAdjustmentLog>> adjustmentsByShiftId;
 
   const RealtimeMonthlyEarnings({
     required this.totalEarnings,
@@ -1726,6 +1850,8 @@ class RealtimeMonthlyEarnings {
     required this.totalDeductions,
     required this.totalBonus,
     required this.shifts,
+    this.config,
+    this.adjustmentsByShiftId = const {},
   });
 }
 

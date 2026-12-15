@@ -16,7 +16,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/providers/app_providers.dart';
-import '../core/services/staff_service.dart' show accountNamesFor;
+import '../core/providers/permission_provider.dart';
+import '../core/services/staff_service.dart'
+    show ShiftAdjustmentLog, ShiftRecord, StaffService, accountNamesFor;
 import '../core/providers/dashboard_providers.dart';
 import '../core/repositories/dashboard_repository.dart';
 import '../core/utils/bao_cao_doanh_thu.dart';
@@ -29,6 +31,12 @@ import '../core/repositories/module_repository.dart';
 import '../core/widgets/order_detail_dialog.dart';
 import '../core/utils/app_logger.dart';
 import 'einvoice_report_tab.dart';
+import 'shift_adjustment_sheets.dart';
+import '../modules/tinhluong/repository/staff_salary_config_repository.dart';
+import '../modules/tinhluong/repository/tinhluong_repository.dart';
+import '../modules/tinhluong/screens/payroll_report_screen.dart';
+import '../modules/tinhluong/screens/payroll_report_summary_tab.dart';
+import '../modules/tinhluong/screens/staff_salary_config_screen.dart';
 import '../modules/tinh_gio/bao_cao_tinh_gio.dart' show BaoCaoTinhGioKhoi, khoangTuKy;
 import '../modules/tinh_gio/tinh_gio.dart' show kDanhMucTienGio;
 import '../modules/tinh_gio/tinh_gio_widgets.dart' show tinhGioModuleActiveProvider;
@@ -140,7 +148,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
   void initState() {
     super.initState();
     _billsDay = ref.read(reportBillsDayProvider);
-    _tab = TabController(length: 8, vsync: this, initialIndex: _billsDay == null ? 0 : 7); // 7 = Hóa đơn
+    _tab = TabController(length: 9, vsync: this, initialIndex: _billsDay == null ? 0 : 8); // 8 = Hóa đơn
     if (_billsDay != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) ref.read(reportBillsDayProvider.notifier).open(null);
@@ -156,7 +164,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
     final todayFin   = ref.watch(todayFinanceStatsProvider);
     final monthRev   = ref.watch(_monthRevProvider);
 
-    Widget buildMainContent(bool isMobile) {
+    Widget buildMainContent(bool isMobile, double contentWidth) {
+      final scrollableTabs = isMobile || contentWidth < 860;
       // Cả khung cuộn nằm dưới thanh trạng thái: tab dính (pinned) từng chạy lên đè dưới
       // đồng hồ/pin (Sunmi 29/10/2026). Chỉ dải thanh trạng thái tô xanh, thân giữ nền kem.
       return Column(children: [
@@ -171,8 +180,8 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
             delegate: _SliverTabBarDelegate(
               child: TabBar(
                 controller: _tab,
-                isScrollable: isMobile,
-                tabAlignment: isMobile ? TabAlignment.start : TabAlignment.fill,
+                isScrollable: scrollableTabs,
+                tabAlignment: scrollableTabs ? TabAlignment.start : TabAlignment.fill,
                 indicatorColor: _kOrange,
                 indicatorWeight: 3,
                 dividerColor: Colors.transparent,
@@ -180,7 +189,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
                 unselectedLabelColor: Colors.white38,
                 labelStyle: TextStyle(fontWeight: FontWeight.w900, fontSize: isMobile ? 12.5 : 13),
                 unselectedLabelStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: isMobile ? 11.5 : 12),
-                padding: isMobile ? const EdgeInsets.symmetric(horizontal: 8) : EdgeInsets.zero,
+                padding: scrollableTabs ? const EdgeInsets.symmetric(horizontal: 8) : EdgeInsets.zero,
                 tabs: const [
                   Tab(text: 'Doanh thu'),
                   Tab(text: 'Sản phẩm'),
@@ -188,6 +197,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
                   Tab(text: 'Kho'),
                   Tab(text: 'Huỷ/Duyệt'),
                   Tab(text: 'Nhân viên'),
+                  Tab(text: 'Lương'),
                   Tab(text: 'Voucher'),
                   Tab(text: 'Hóa đơn'),
                 ],
@@ -204,6 +214,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
             const _KhoTab(),
             const _VoidAuditTab(),
             const _StaffAttendanceTab(),
+            const PayrollReportSummaryTab(),
             const _VoucherTab(),
             EinvoiceReportTab(initialDay: _billsDay),
           ],
@@ -217,7 +228,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen>
       body: LayoutBuilder(
         builder: (context, constraints) {
           final isMobile = constraints.maxWidth <= 700;
-          final mainContent = buildMainContent(isMobile);
+          final contentWidth = isMobile
+              ? constraints.maxWidth
+              : (constraints.maxWidth - 280).clamp(0.0, double.infinity);
+          final mainContent = buildMainContent(isMobile, contentWidth);
           if (!isMobile) {
             return Row(children: [
               Expanded(flex: 3, child: mainContent),
@@ -4295,7 +4309,8 @@ class _StaffAttendanceTab extends ConsumerStatefulWidget {
 }
 
 class _StaffAttendanceTabState extends ConsumerState<_StaffAttendanceTab> {
-  ReportPeriod _period = ReportPeriod.month;
+  // Mặc định mở Hôm nay để Chủ quán xem ngay chấm công & tiền công hằng ngày
+  ReportPeriod _period = ReportPeriod.today;
   DateTime _selectedDay = DateTime.now();
   DateTime _weekStart = _mondayOf(DateTime.now());
   int _navYear = DateTime.now().year;
@@ -4303,11 +4318,18 @@ class _StaffAttendanceTabState extends ConsumerState<_StaffAttendanceTab> {
 
   bool _loading = true;
   String? _error;
+  String? _storeId;
+  bool _canViewMoney = false;
 
   int _totalShifts = 0;
+  int _activeShiftCount = 0;
   double _totalHours = 0;
   int _totalLate = 0;
   int _totalMismatch = 0;
+  double _totalEstimatedPay = 0;
+  double _closedEstimatedPay = 0;
+  double _runningEstimatedPay = 0;
+  int _unconfiguredStaffCount = 0;
   int _loadRequestId = 0;
 
   List<_StaffReportRow> _staffRows = [];
@@ -4323,6 +4345,25 @@ class _StaffAttendanceTabState extends ConsumerState<_StaffAttendanceTab> {
     _load();
   }
 
+  String _periodSummaryLabel() {
+    switch (_period) {
+      case ReportPeriod.today:
+        final now = DateTime.now();
+        final isToday =
+            _selectedDay.year == now.year &&
+            _selectedDay.month == now.month &&
+            _selectedDay.day == now.day;
+        return isToday
+            ? 'Hôm nay'
+            : DateFormat('dd/MM/yyyy').format(_selectedDay);
+      case ReportPeriod.week:
+        final weekEnd = _weekStart.add(const Duration(days: 6));
+        return '${DateFormat('dd/MM').format(_weekStart)} – ${DateFormat('dd/MM').format(weekEnd)}';
+      case ReportPeriod.month:
+        return 'Tháng $_navMonth/$_navYear';
+    }
+  }
+
   Future<void> _load() async {
     if (!mounted) return;
     final requestId = ++_loadRequestId;
@@ -4335,35 +4376,26 @@ class _StaffAttendanceTabState extends ConsumerState<_StaffAttendanceTab> {
       final info = await StoreAuthService.getStoreInfo();
       final storeId = info['store_id'];
       if (storeId == null) {
-        if (mounted && requestId == _loadRequestId) setState(() => _loading = false);
+        if (mounted && requestId == _loadRequestId) {
+          setState(() => _loading = false);
+        }
         return;
       }
+      _storeId = storeId;
 
       final db = Supabase.instance.client;
-      
-      // 1. Lấy toạ độ quán chuẩn
-      final repo = AppSettingsRepository(storeId);
-      final storeConfig = await repo.getAttendanceConfig();
-      final double? storeLat = storeConfig.lat;
-      final double? storeLng = storeConfig.lng;
-      final double storeRadius = storeConfig.radius;
 
-      // 2. Lấy danh sách nhân viên
-      final membersRes = await db
-          .from('staff_members')
-          .select('id, role, name')
-          .eq('store_id', storeId);
+      // Kiểm tra quyền xem tiền công (module Tính lương bật + quyền tinhluong.view_all)
+      bool canViewMoney = false;
+      try {
+        final modules = ref.read(activeModulesProvider).value ?? const [];
+        final payrollOn = modules.any((m) => m.id == 'tinhluong' && m.isActive);
+        if (payrollOn) {
+          final perms = await ref.read(userActionPermsProvider.future);
+          canViewMoney = perms.contains('tinhluong.view_all');
+        }
+      } catch (_) {}
 
-      final Map<String, _StaffInfo> memberMap = {};
-      for (final m in (membersRes as List)) {
-        final userId = m['id']?.toString();
-        if (userId == null || userId.isEmpty) continue;
-        final role = m['role']?.toString() ?? 'cashier';
-        final name = m['name']?.toString() ?? 'Nhân viên';
-        memberMap[userId] = _StaffInfo(name: name, role: role);
-      }
-
-      // 3. Lấy danh sách ca làm việc trong khoảng thời gian lọc
       final (from, to) = _period.rangeFor(
         weekStart: _weekStart,
         navYear: _navYear,
@@ -4373,17 +4405,53 @@ class _StaffAttendanceTabState extends ConsumerState<_StaffAttendanceTab> {
       final start = DateTime.fromMillisecondsSinceEpoch(from).toUtc().toIso8601String();
       final end = DateTime.fromMillisecondsSinceEpoch(to).toUtc().toIso8601String();
 
-      final shiftsRes = await db
-          .from('staff_shifts')
-          .select()
-          .eq('store_id', storeId)
-          .gte('clock_in', start)
-          .lt('clock_in', end);
+      final repo = AppSettingsRepository(storeId);
+      final loaded = await Future.wait<dynamic>([
+        repo.getAttendanceConfig(),
+        db
+            .from('staff_members')
+            .select('id, role, name')
+            .eq('store_id', storeId),
+        db
+            .from('staff_shifts')
+            .select()
+            .eq('store_id', storeId)
+            .gte('clock_in', start)
+            .lt('clock_in', end)
+            .order('clock_in', ascending: false),
+        if (canViewMoney)
+          StaffSalaryConfigRepo.fetchAll().catchError(
+            (_) => <StaffSalaryConfig>[],
+          )
+        else
+          Future.value(<StaffSalaryConfig>[]),
+      ]);
 
       if (!mounted || requestId != _loadRequestId) return;
 
+      final storeConfig = loaded[0] as AttendanceConfig;
+      final double? storeLat = storeConfig.lat;
+      final double? storeLng = storeConfig.lng;
+      final double storeRadius = storeConfig.radius;
+
+      final membersRes = loaded[1] as List;
+      final shiftsRes = loaded[2] as List;
+      final salaryConfigs = loaded[3] as List<StaffSalaryConfig>;
+      final Map<String, StaffSalaryConfig> configMap = {
+        for (final c in salaryConfigs) c.userId: c,
+      };
+
+      final Map<String, _StaffInfo> memberMap = {};
+      for (final m in membersRes) {
+        final userId = m['id']?.toString();
+        if (userId == null || userId.isEmpty) continue;
+        final role = m['role']?.toString() ?? 'cashier';
+        final name = m['name']?.toString() ?? 'Nhân viên';
+        memberMap[userId] = _StaffInfo(name: name, role: role);
+      }
+
       final noProfile = {
-        for (final s in (shiftsRes as List))
+        for (final s in shiftsRes)
           if (s['user_id'] is String && !memberMap.containsKey(s['user_id']))
             s['user_id'] as String,
       };
@@ -4393,32 +4461,41 @@ class _StaffAttendanceTabState extends ConsumerState<_StaffAttendanceTab> {
       if (!mounted || requestId != _loadRequestId) return;
 
       int totalShifts = 0;
+      int activeShiftCount = 0;
       double totalHours = 0;
       int totalLate = 0;
       int totalMismatch = 0;
+      double totalEstimatedPay = 0;
+      double closedEstimatedPay = 0;
+      double runningEstimatedPay = 0;
+      final now = DateTime.now();
       final Map<String, _StaffStatsAccumulator> accumulators = {};
 
-      for (final s in (shiftsRes as List)) {
+      for (final raw in shiftsRes) {
+        final s = Map<String, dynamic>.from(raw as Map);
         final userId = s['user_id']?.toString();
         if (userId == null || userId.isEmpty) continue;
-        final clockInStr = s['clock_in']?.toString();
-        if (clockInStr == null) continue;
-        final clockIn = DateTime.tryParse(clockInStr)?.toLocal();
-        if (clockIn == null) continue;
+        if (s['clock_in'] == null) continue;
 
-        final clockOutStr = s['clock_out']?.toString();
-        final clockOut = clockOutStr != null
-            ? (DateTime.tryParse(clockOutStr)?.toLocal() ?? DateTime.now())
-            : DateTime.now();
-        final double hours = clockOut.difference(clockIn).inMinutes / 60.0;
+        final staffInfo = memberMap[userId];
+        final record = ShiftRecord.fromMap(
+          s,
+          userName: staffInfo?.name ?? 'Nhân viên',
+        );
+
+        final bool isForgot = record.checkIsForgotClockout;
+        final int billableMins = record.billableMinutesAt(now);
+        final double hours = billableMins / 60.0;
+        final bool isRunning = record.isOpen && !record.isStaleOpen;
 
         totalShifts++;
+        if (isRunning) activeShiftCount++;
         totalHours += hours;
-        final isLate = s['is_late'] as bool? ?? false;
-        if (isLate) totalLate++;
+        final isLateEffective = record.isLate && !record.lateWaived;
+        if (isLateEffective) totalLate++;
 
-        final double? lat = s['latitude'] != null ? (s['latitude'] as num).toDouble() : null;
-        final double? lng = s['longitude'] != null ? (s['longitude'] as num).toDouble() : null;
+        final double? lat = record.latitude;
+        final double? lng = record.longitude;
 
         bool isLocationMismatch = false;
         bool isNoGps = false;
@@ -4439,35 +4516,89 @@ class _StaffAttendanceTabState extends ConsumerState<_StaffAttendanceTab> {
         final acc = accumulators.putIfAbsent(userId, () => _StaffStatsAccumulator());
         acc.shiftsCount++;
         acc.hoursCount += hours;
-        if (isLate) acc.lateCount++;
+        acc.adjustmentMinutes += record.timeAdjustmentMinutes;
+        if (isRunning) acc.isWorkingNow = true;
+        if (isLateEffective) acc.lateCount++;
+        if (isForgot) acc.forgotCount++;
         if (isLocationMismatch) acc.mismatchCount++;
         if (isNoGps) acc.noGpsCount++;
+        if (record.hasAdjustment) acc.adjustedShiftCount++;
+        acc.shiftRecords.add(record);
+
+        if (canViewMoney) {
+          final cfg = configMap[userId];
+          final calc = TinhLuongRepository.calculateSingleShiftEarnings(
+            shift: record,
+            config: cfg,
+            includeRunningShift: true,
+            now: now,
+          );
+          acc.estimatedPay += calc.netPay;
+          totalEstimatedPay += calc.netPay;
+          if (calc.isRunningEstimate) {
+            acc.runningPay += calc.netPay;
+            runningEstimatedPay += calc.netPay;
+          } else {
+            closedEstimatedPay += calc.netPay;
+          }
+          if (!record.isOtApproved && calc.overtimeHours > 0) {
+            acc.pendingOtCount++;
+          }
+        }
       }
 
-      // Convert accumulators to rows
+      int unconfiguredStaffCount = 0;
       final List<_StaffReportRow> rows = [];
       accumulators.forEach((userId, acc) {
-        final info = memberMap[userId] ?? _StaffInfo(name: 'Ẩn danh ($userId)', role: 'staff');
+        final info =
+            memberMap[userId] ?? _StaffInfo(name: 'Ẩn danh ($userId)', role: 'staff');
+        final cfg = configMap[userId];
+        if (canViewMoney && cfg == null) unconfiguredStaffCount++;
         rows.add(_StaffReportRow(
+          userId: userId,
           name: info.name,
           role: info.role,
           shifts: acc.shiftsCount,
           hours: acc.hoursCount,
+          adjustmentMinutes: acc.adjustmentMinutes,
+          isWorkingNow: acc.isWorkingNow,
+          estimatedPay: acc.estimatedPay,
+          runningPay: acc.runningPay,
+          hasSalaryConfig: cfg != null,
+          pendingOtCount: acc.pendingOtCount,
+          adjustedShiftCount: acc.adjustedShiftCount,
           lateCount: acc.lateCount,
+          forgotCount: acc.forgotCount,
           mismatchCount: acc.mismatchCount,
           noGpsCount: acc.noGpsCount,
+          shiftRecords: acc.shiftRecords,
+          salaryConfig: cfg,
         ));
       });
 
-      // Sắp xếp theo tổng số giờ làm giảm dần
-      rows.sort((a, b) => b.hours.compareTo(a.hours));
+      // Sắp xếp ưu tiên người đang làm / tiền công cao / giờ làm cao lên đầu
+      rows.sort((a, b) {
+        if (a.isWorkingNow != b.isWorkingNow) {
+          return a.isWorkingNow ? -1 : 1;
+        }
+        if (canViewMoney && a.estimatedPay != b.estimatedPay) {
+          return b.estimatedPay.compareTo(a.estimatedPay);
+        }
+        return b.hours.compareTo(a.hours);
+      });
 
       if (mounted && requestId == _loadRequestId) {
         setState(() {
+          _canViewMoney = canViewMoney;
           _totalShifts = totalShifts;
+          _activeShiftCount = activeShiftCount;
           _totalHours = totalHours;
           _totalLate = totalLate;
           _totalMismatch = totalMismatch;
+          _totalEstimatedPay = totalEstimatedPay;
+          _closedEstimatedPay = closedEstimatedPay;
+          _runningEstimatedPay = runningEstimatedPay;
+          _unconfiguredStaffCount = unconfiguredStaffCount;
           _staffRows = rows;
           _loading = false;
         });
@@ -4544,238 +4675,173 @@ class _StaffAttendanceTabState extends ConsumerState<_StaffAttendanceTab> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 80),
-      children: [
-        _PeriodPills(
-          current: _period,
-          onChanged: (p) {
-            setState(() => _period = p);
-            _load();
-          },
+    final modules = ref.watch(activeModulesProvider).value ?? const [];
+    final perms = ref.watch(userActionPermsProvider).value ?? const <String>{};
+    final payrollOn = modules.any((m) => m.id == 'tinhluong' && m.isActive);
+    final shouldShowMoney = payrollOn && perms.contains('tinhluong.view_all');
+    final canConfigSalary =
+        payrollOn && perms.contains('tinhluong.manage_config');
+    if (shouldShowMoney && !_canViewMoney && !_loading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_loading && !_canViewMoney) _load();
+      });
+    }
+
+    final pillsWidget = _PeriodPills(
+      current: _period,
+      onChanged: (p) {
+        setState(() => _period = p);
+        _load();
+      },
+    );
+
+    final Widget navWidget;
+    if (_period == ReportPeriod.today) {
+      navWidget = _ReportNavBar.day(
+        date: _selectedDay,
+        canGoNext: DateTime(
+          _selectedDay.year,
+          _selectedDay.month,
+          _selectedDay.day,
+        ).isBefore(
+          DateTime(
+            DateTime.now().year,
+            DateTime.now().month,
+            DateTime.now().day,
+          ),
         ),
-        if (_period == ReportPeriod.today) ...[
-          const SizedBox(height: 8),
-          _ReportNavBar.day(
-            date: _selectedDay,
-            canGoNext: DateTime(_selectedDay.year, _selectedDay.month, _selectedDay.day)
-                .isBefore(DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day)),
-            onPrev: () {
-              setState(() => _selectedDay = _selectedDay.subtract(const Duration(days: 1)));
-              _load();
-            },
-            onNext: () {
-              setState(() => _selectedDay = _selectedDay.add(const Duration(days: 1)));
-              _load();
-            },
-            onPick: () => _pickDay(context),
-          ),
-        ],
-        if (_period == ReportPeriod.week) ...[
-          const SizedBox(height: 8),
-          _ReportNavBar.week(
-            weekStart: _weekStart,
-            canGoNext: _weekStart.add(const Duration(days: 7)).isBefore(
-              DateTime.now().add(const Duration(days: 1)),
-            ),
-            onPrev: () {
-              setState(() => _weekStart = _weekStart.subtract(const Duration(days: 7)));
-              _load();
-            },
-            onNext: () {
-              setState(() => _weekStart = _weekStart.add(const Duration(days: 7)));
-              _load();
-            },
-            onPick: () => _pickWeek(context),
-          ),
-        ],
-        if (_period == ReportPeriod.month) ...[
-          const SizedBox(height: 8),
-          _ReportNavBar.month(
-            year: _navYear,
-            month: _navMonth,
-            canGoNext: !(_navYear == DateTime.now().year && _navMonth == DateTime.now().month),
-            onPrev: () {
-              setState(() {
-                if (_navMonth == 1) {
-                  _navYear--;
-                  _navMonth = 12;
-                } else {
-                  _navMonth--;
-                }
-              });
-              _load();
-            },
-            onNext: () {
-              setState(() {
-                if (_navMonth == 12) {
-                  _navYear++;
-                  _navMonth = 1;
-                } else {
-                  _navMonth++;
-                }
-              });
-              _load();
-            },
-            onPick: () => _pickMonth(context),
-          ),
-        ],
-        const SizedBox(height: 16),
-        if (_loading)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(child: CircularProgressIndicator(color: _kNavy)),
-          )
-        else if (_error != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 40),
-            child: Center(child: Text('Lỗi: $_error', style: const TextStyle(color: _kRed))),
-          )
-        else ...[
-          _buildSummaryCards(),
-          const SizedBox(height: 16),
-          _buildStaffList(),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildSummaryCards() {
-    return Container(
-      padding: EdgeInsets.zero,
-      child: GridView.count(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisCount: 4,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        childAspectRatio: 1.1,
-        children: [
-          _buildStatCard('Ca làm', '$_totalShifts ca', Icons.work_history_rounded, _kNavy),
-          _buildStatCard('Giờ công', '${_totalHours.toStringAsFixed(1)}h', Icons.timer_rounded, _kNavyL),
-          _buildStatCard('Đi trễ', '$_totalLate lần', Icons.schedule_rounded, _kOrange),
-          _buildStatCard('Lệch vị trí', '$_totalMismatch ca', Icons.wrong_location_rounded, _kRed),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatCard(String label, String value, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE8E2DA)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 14, color: color),
-              const Spacer(),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(value, style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w900, color: color)),
-          const SizedBox(height: 2),
-          Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 9, color: _kMuted, fontWeight: FontWeight.w500)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStaffList() {
-    if (_staffRows.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 40),
-        child: Center(
-          child: Text('Không có dữ liệu chấm công trong kỳ.', style: GoogleFonts.plusJakartaSans(fontSize: 13, color: _kMuted)),
+        onPrev: () {
+          setState(
+            () => _selectedDay = _selectedDay.subtract(const Duration(days: 1)),
+          );
+          _load();
+        },
+        onNext: () {
+          setState(
+            () => _selectedDay = _selectedDay.add(const Duration(days: 1)),
+          );
+          _load();
+        },
+        onPick: () => _pickDay(context),
+      );
+    } else if (_period == ReportPeriod.week) {
+      navWidget = _ReportNavBar.week(
+        weekStart: _weekStart,
+        canGoNext: _weekStart.add(const Duration(days: 7)).isBefore(
+          DateTime.now().add(const Duration(days: 1)),
         ),
+        onPrev: () {
+          setState(
+            () => _weekStart = _weekStart.subtract(const Duration(days: 7)),
+          );
+          _load();
+        },
+        onNext: () {
+          setState(() => _weekStart = _weekStart.add(const Duration(days: 7)));
+          _load();
+        },
+        onPick: () => _pickWeek(context),
+      );
+    } else {
+      navWidget = _ReportNavBar.month(
+        year: _navYear,
+        month: _navMonth,
+        canGoNext:
+            !(_navYear == DateTime.now().year &&
+                _navMonth == DateTime.now().month),
+        onPrev: () {
+          setState(() {
+            if (_navMonth == 1) {
+              _navYear--;
+              _navMonth = 12;
+            } else {
+              _navMonth--;
+            }
+          });
+          _load();
+        },
+        onNext: () {
+          setState(() {
+            if (_navMonth == 12) {
+              _navYear++;
+              _navMonth = 1;
+            } else {
+              _navMonth++;
+            }
+          });
+          _load();
+        },
+        onPick: () => _pickMonth(context),
       );
     }
 
-    return ListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      itemCount: _staffRows.length,
-      itemBuilder: (context, idx) {
-        final row = _staffRows[idx];
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE8E2DA)),
-          ),
-          child: Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 600;
+        final isRowFilter = constraints.maxWidth >= 680;
+        return RefreshIndicator(
+          color: _kNavy,
+          onRefresh: _load,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 80),
             children: [
-              // Avatar Circle
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: _kNavy.withValues(alpha: 0.08),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    row.name.isNotEmpty ? row.name.characters.first.toUpperCase() : 'N',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: _kNavy),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              // Name & Role
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // Thanh chọn kỳ + ngày: 1 hàng gọn khi đủ rộng (>=680px), xếp dọc trên màn nhỏ
+              if (isRowFilter)
+                Row(
                   children: [
-                    Text(row.name, style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w800, color: _kInk)),
-                    const SizedBox(height: 3),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFAF7F2),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFE8E2DA)),
-                      ),
-                      child: Text(
-                        _translateRole(row.role),
-                        style: GoogleFonts.plusJakartaSans(fontSize: 9, color: _kMuted, fontWeight: FontWeight.w600),
-                      ),
-                    ),
+                    Expanded(flex: 5, child: pillsWidget),
+                    const SizedBox(width: 10),
+                    Expanded(flex: 4, child: navWidget),
                   ],
-                ),
-              ),
-              // Shifts & Hours Summary
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text('${row.shifts} ca làm', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: _kInk)),
-                  const SizedBox(height: 2),
-                  Text('${row.hours.toStringAsFixed(1)} giờ', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w900, color: _kNavyL)),
+                )
+              else ...[
+                pillsWidget,
+                const SizedBox(height: 8),
+                navWidget,
+              ],
+              const SizedBox(height: 12),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 48),
+                  child: Center(child: CircularProgressIndicator(color: _kNavy)),
+                )
+              else if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Lỗi: $_error',
+                          style: const TextStyle(color: _kRed),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: const Text('Thử lại'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else ...[
+                if (_canViewMoney) ...[
+                  _buildDailyWageHeroCard(
+                    isWide: isWide,
+                    canConfigSalary: canConfigSalary,
+                  ),
+                  const SizedBox(height: 12),
                 ],
-              ),
-              const SizedBox(width: 12),
-              // Badges for exceptions
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (row.lateCount > 0)
-                    _buildExceptionBadge('🕒 ${row.lateCount} trễ', const Color(0xFFEA580C)),
-                  if (row.mismatchCount > 0)
-                    _buildExceptionBadge('⚠️ ${row.mismatchCount} ca lệch', _kRed),
-                  if (row.noGpsCount > 0)
-                    _buildExceptionBadge('📍 ${row.noGpsCount} ko GPS', _kMuted),
-                  if (row.lateCount == 0 && row.mismatchCount == 0 && row.noGpsCount == 0)
-                    _buildExceptionBadge('✓ Đầy đủ', _kGreen),
+                _buildSummaryCards(constraints.maxWidth),
+                if (!_canViewMoney) ...[
+                  const SizedBox(height: 12),
+                  const PayrollReportShortcutBanner(),
                 ],
-              ),
+                const SizedBox(height: 16),
+                _buildStaffList(isWide: isWide),
+              ],
             ],
           ),
         );
@@ -4783,18 +4849,1176 @@ class _StaffAttendanceTabState extends ConsumerState<_StaffAttendanceTab> {
     );
   }
 
-  Widget _buildExceptionBadge(String text, Color color) {
+  Future<void> _openSalaryConfig() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const StaffSalaryConfigScreen()),
+    );
+    if (mounted) _load();
+  }
+
+  void _openPayrollReport() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const PayrollReportScreen()),
+    );
+  }
+
+  Widget _buildDailyWageHeroCard({
+    required bool isWide,
+    required bool canConfigSalary,
+  }) {
+    final periodLabel = _periodSummaryLabel();
+
+    final actionButtons = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: _kOrange,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+            minimumSize: const Size(0, 38),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          onPressed: _openPayrollReport,
+          icon: const Icon(Icons.bar_chart_rounded, size: 16),
+          label: const Text(
+            'Báo cáo lương',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+          ),
+        ),
+        if (canConfigSalary)
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: Colors.white.withValues(alpha: 0.08),
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              minimumSize: const Size(0, 38),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: _openSalaryConfig,
+            icon: const Icon(Icons.tune_rounded, size: 15),
+            label: const Text(
+              'Cấu hình',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+          ),
+      ],
+    );
+
+    final wageValueAndMeta = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            fmtVnd(_totalEstimatedPay),
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: isWide ? 30 : 25,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+              letterSpacing: -0.6,
+              height: 1.1,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 5,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (_runningEstimatedPay > 0) ...[
+              _buildHeroMetaChip(
+                'Đã chốt: ${fmtVnd(_closedEstimatedPay)}',
+                Colors.white70,
+              ),
+              _buildHeroMetaChip(
+                'Đang chạy LIVE: ~${fmtVnd(_runningEstimatedPay)}',
+                const Color(0xFF86EFAC),
+              ),
+            ] else
+              _buildHeroMetaChip(
+                '${_staffRows.length} nhân sự có ca · ${_totalHours.toStringAsFixed(1)} giờ công',
+                Colors.white70,
+              ),
+          ],
+        ),
+      ],
+    );
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: EdgeInsets.all(isWide ? 18 : 15),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF171D4B), Color(0xFF28378A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: _kNavy.withValues(alpha: 0.18),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Dòng tiêu đề + pill trạng thái LIVE ghim phải
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4ADE80).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: const Icon(
+                  Icons.payments_rounded,
+                  color: Color(0xFF4ADE80),
+                  size: 14,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'TIỀN CÔNG NHÂN VIÊN · ${periodLabel.toUpperCase()}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white70,
+                    letterSpacing: 0.45,
+                  ),
+                ),
+              ),
+              if (_activeShiftCount > 0) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF16A34A).withValues(alpha: 0.28),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: const Color(0xFF4ADE80).withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF4ADE80),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        '$_activeShiftCount đang làm',
+                        style: const TextStyle(
+                          color: Color(0xFFBBF7D0),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          // Số tiền chính + nút thao tác cân đối 2 cột trên Tablet/PC
+          if (isWide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: wageValueAndMeta),
+                const SizedBox(width: 14),
+                actionButtons,
+              ],
+            )
+          else ...[
+            wageValueAndMeta,
+            const SizedBox(height: 12),
+            actionButtons,
+          ],
+          if (_unconfiguredStaffCount > 0) ...[
+            const SizedBox(height: 12),
+            InkWell(
+              onTap: canConfigSalary ? _openSalaryConfig : null,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: const Color(0xFFFBBF24).withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      size: 16,
+                      color: Color(0xFFFCD34D),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '$_unconfiguredStaffCount nhân viên chưa cài mức lương (tạm tính 25.000đ/h)',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFFFEF3C7),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (canConfigSalary) ...[
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Cài ngay ›',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFFCD34D),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeroMetaChip(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(7),
       ),
       child: Text(
         text,
-        style: GoogleFonts.plusJakartaSans(fontSize: 9, color: color, fontWeight: FontWeight.bold),
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSummaryCards(double maxWidth) {
+    final cards = [
+      _buildStatCard(
+        'Ca làm',
+        '$_totalShifts ca',
+        Icons.work_history_rounded,
+        _kNavy,
+      ),
+      _buildStatCard(
+        'Giờ công',
+        '${_totalHours.toStringAsFixed(1)}h',
+        Icons.timer_rounded,
+        _kNavyL,
+      ),
+      _buildStatCard(
+        'Đi trễ',
+        '$_totalLate lần',
+        Icons.schedule_rounded,
+        _totalLate > 0 ? _kOrange : const Color(0xFF64748B),
+      ),
+      _buildStatCard(
+        'Lệch vị trí',
+        '$_totalMismatch ca',
+        Icons.wrong_location_rounded,
+        _totalMismatch > 0 ? _kRed : const Color(0xFF64748B),
+      ),
+    ];
+
+    // Tablet/PC (>=640px): 1 hàng 4 thẻ ngang gọn (~64px); Mobile/hẹp: lưới 2×2 không cắt chữ
+    if (maxWidth >= 640) {
+      return Row(
+        children: [
+          for (int i = 0; i < cards.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(child: cards[i]),
+          ],
+        ],
+      );
+    }
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: cards[0]),
+            const SizedBox(width: 8),
+            Expanded(child: cards[1]),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: cards[2]),
+            const SizedBox(width: 8),
+            Expanded(child: cards[3]),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatCard(
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFEAE4DC)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: color),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: color,
+                      height: 1.15,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    color: _kMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStaffList({required bool isWide}) {
+    if (_staffRows.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFEAE4DC)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: _kNavy.withValues(alpha: 0.06),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.badge_outlined,
+                size: 32,
+                color: _kMuted,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Chưa có dữ liệu chấm công trong kỳ ${_periodSummaryLabel().toLowerCase()}',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: _kNavy,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Khi nhân viên bấm Vào ca ở module Chấm công, giờ công và tiền tạm tính sẽ hiện tại đây.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.plusJakartaSans(fontSize: 12, color: _kMuted),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            children: [
+              Text(
+                'Nhân sự trong kỳ (${_staffRows.length})',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: _kNavy,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'Chạm để xem chi tiết ca',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11.5,
+                  color: _kMuted,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+        ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          itemCount: _staffRows.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 8),
+          itemBuilder: (context, idx) {
+            final row = _staffRows[idx];
+            final statusBadges = <Widget>[
+              if (row.adjustedShiftCount > 0)
+                _buildExceptionBadge(
+                  '${row.adjustedShiftCount} ca chỉnh giờ',
+                  const Color(0xFF0284C7),
+                  Icons.edit_calendar_rounded,
+                ),
+              if (row.pendingOtCount > 0)
+                _buildExceptionBadge(
+                  '${row.pendingOtCount} OT chờ duyệt',
+                  const Color(0xFFB45309),
+                  Icons.bolt_rounded,
+                ),
+              if (row.forgotCount > 0)
+                _buildExceptionBadge(
+                  '${row.forgotCount} quên chốt',
+                  _kRed,
+                  Icons.error_outline_rounded,
+                ),
+              if (row.lateCount > 0)
+                _buildExceptionBadge(
+                  '${row.lateCount} trễ',
+                  const Color(0xFFEA580C),
+                  Icons.schedule_rounded,
+                ),
+              if (row.mismatchCount > 0)
+                _buildExceptionBadge(
+                  '${row.mismatchCount} ca lệch',
+                  _kRed,
+                  Icons.wrong_location_rounded,
+                ),
+              if (row.noGpsCount > 0)
+                _buildExceptionBadge(
+                  '${row.noGpsCount} ko GPS',
+                  _kMuted,
+                  Icons.location_off_rounded,
+                ),
+              if (row.forgotCount == 0 &&
+                  row.lateCount == 0 &&
+                  row.mismatchCount == 0 &&
+                  row.noGpsCount == 0 &&
+                  row.pendingOtCount == 0)
+                _buildExceptionBadge(
+                  'Đầy đủ',
+                  _kGreen,
+                  Icons.check_circle_outline_rounded,
+                ),
+            ];
+
+            final workingPill = Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFF16A34A).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF16A34A),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Text(
+                    'Đang làm',
+                    style: TextStyle(
+                      color: Color(0xFF15803D),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            );
+
+            final avatar = Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: (row.isWorkingNow ? _kGreen : _kNavy).withValues(
+                      alpha: 0.1,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Center(
+                    child: Text(
+                      row.name.isNotEmpty
+                          ? row.name.characters.first.toUpperCase()
+                          : 'N',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: row.isWorkingNow ? _kGreen : _kNavy,
+                      ),
+                    ),
+                  ),
+                ),
+                if (row.isWorkingNow)
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF16A34A),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+
+            final trailingMoney = Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_canViewMoney) ...[
+                      Text(
+                        row.runningPay > 0
+                            ? '~${fmtVnd(row.estimatedPay)}'
+                            : fmtVnd(row.estimatedPay),
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: isWide ? 15.5 : 14.5,
+                          fontWeight: FontWeight.w900,
+                          color: const Color(0xFF15803D),
+                        ),
+                      ),
+                      Text(
+                        row.hasSalaryConfig
+                            ? (row.runningPay > 0 ? 'đang chạy LIVE' : 'tạm tính')
+                            : 'tạm tính 25k/h',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: row.hasSalaryConfig ? _kMuted : _kOrange,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ] else ...[
+                      Text(
+                        '${row.hours.toStringAsFixed(1)} giờ',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          color: _kNavyL,
+                        ),
+                      ),
+                      Text(
+                        '${row.shifts} ca làm',
+                        style: const TextStyle(fontSize: 10.5, color: _kMuted),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: Color(0xFFB5ADA3),
+                ),
+              ],
+            );
+
+            return Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: row.isWorkingNow
+                      ? const Color(0xFF16A34A).withValues(alpha: 0.35)
+                      : const Color(0xFFEAE4DC),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.025),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: row.isWorkingNow
+                        ? const Border(
+                            left: BorderSide(
+                              color: Color(0xFF16A34A),
+                              width: 4,
+                            ),
+                          )
+                        : null,
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => _showStaffDayDetailSheet(context, row),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isWide ? 14 : 12,
+                          vertical: 12,
+                        ),
+                        child: isWide
+                            ? Row(
+                                children: [
+                                  avatar,
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    flex: 3,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                row.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: GoogleFonts
+                                                    .plusJakartaSans(
+                                                      fontSize: 14,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color: _kInk,
+                                                    ),
+                                              ),
+                                            ),
+                                            if (row.isWorkingNow) ...[
+                                              const SizedBox(width: 6),
+                                              workingPill,
+                                            ],
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          children: [
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 7,
+                                                    vertical: 2,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFF8F5F0),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                                border: Border.all(
+                                                  color: const Color(
+                                                    0xFFE8E2DA,
+                                                  ),
+                                                ),
+                                              ),
+                                              child: Text(
+                                                _translateRole(row.role),
+                                                style: GoogleFonts
+                                                    .plusJakartaSans(
+                                                      fontSize: 10,
+                                                      color: _kMuted,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Flexible(
+                                              child: Text(
+                                                '${row.shifts} ca · ${row.hours.toStringAsFixed(1)}h'
+                                                '${row.adjustmentMinutes != 0 ? " (${ShiftRecord.formatMinutesDelta(row.adjustmentMinutes)})" : ""}',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: GoogleFonts
+                                                    .plusJakartaSans(
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: _kNavyL,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    flex: 2,
+                                    child: Wrap(
+                                      spacing: 5,
+                                      runSpacing: 4,
+                                      alignment: WrapAlignment.end,
+                                      children: statusBadges,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  trailingMoney,
+                                ],
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      avatar,
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    row.name,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: GoogleFonts
+                                                        .plusJakartaSans(
+                                                          fontSize: 13.5,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                          color: _kInk,
+                                                        ),
+                                                  ),
+                                                ),
+                                                if (row.isWorkingNow) ...[
+                                                  const SizedBox(width: 6),
+                                                  workingPill,
+                                                ],
+                                              ],
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              '${_translateRole(row.role)} · ${row.shifts} ca · ${row.hours.toStringAsFixed(1)}h'
+                                              '${row.adjustmentMinutes != 0 ? " (${ShiftRecord.formatMinutesDelta(row.adjustmentMinutes)})" : ""}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts
+                                                  .plusJakartaSans(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: _kMuted,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      trailingMoney,
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 5,
+                                    runSpacing: 4,
+                                    children: statusBadges,
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  void _showStaffDayDetailSheet(BuildContext context, _StaffReportRow row) {
+    final storeId = _storeId ?? '';
+    final shiftIds = row.shiftRecords.map((s) => s.id).toList();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.78,
+        maxChildSize: 0.94,
+        minChildSize: 0.45,
+        builder: (_, ctrl) => Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: FutureBuilder<List<ShiftAdjustmentLog>>(
+            future: storeId.isEmpty
+                ? Future.value(const <ShiftAdjustmentLog>[])
+                : StaffService.getShiftAdjustments(
+                    storeId: storeId,
+                    shiftIds: shiftIds,
+                    limit: 80,
+                  ),
+            builder: (context, snap) {
+              final allLogs = snap.data ?? const <ShiftAdjustmentLog>[];
+              final Map<String, List<ShiftAdjustmentLog>> logsByShift = {};
+              for (final log in allLogs) {
+                logsByShift.putIfAbsent(log.shiftId, () => []).add(log);
+              }
+
+              return ListView(
+                controller: ctrl,
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              row.name,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                                color: _kNavy,
+                              ),
+                            ),
+                            Text(
+                              '${_translateRole(row.role)} · ${_periodSummaryLabel()} · ${row.shifts} ca · ${row.hours.toStringAsFixed(1)}h',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: _kMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_canViewMoney)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              fmtVnd(row.estimatedPay),
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                                color: _kGreen,
+                              ),
+                            ),
+                            Text(
+                              row.runningPay > 0
+                                  ? 'gồm ca đang làm'
+                                  : 'tạm tính',
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                color: _kMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0F9FF),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: const Color(0xFF0284C7).withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: Color(0xFF0284C7),
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Để cộng/trừ thời gian hoặc sửa giờ ca làm việc, quản lý thao tác trực tiếp tại module Chấm công.',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Color(0xFF0C4A6E),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ...row.shiftRecords.map((shift) {
+                    final calc = TinhLuongRepository.calculateSingleShiftEarnings(
+                      shift: shift,
+                      config: row.salaryConfig,
+                      includeRunningShift: true,
+                    );
+                    final dateStr = DateFormat('dd/MM/yyyy').format(
+                      shift.clockIn.toLocal(),
+                    );
+                    final inStr = DateFormat('HH:mm').format(
+                      shift.clockIn.toLocal(),
+                    );
+                    final outStr = shift.clockOut != null
+                        ? DateFormat('HH:mm').format(shift.clockOut!.toLocal())
+                        : 'Đang làm';
+                    final logs = logsByShift[shift.id] ?? const [];
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFAF9F7),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFE8E2DA)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _kNavy.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  dateStr,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: _kNavy,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '$inStr → $outStr (${shift.billableDurationStr})',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: shift.isOpen ? _kGreen : _kInk,
+                                  ),
+                                ),
+                              ),
+                              if (_canViewMoney)
+                                Text(
+                                  shift.isOpen
+                                      ? '~${fmtVnd(calc.netPay)}'
+                                      : fmtVnd(calc.netPay),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w900,
+                                    color: _kGreen,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (shift.originalClockIn != null ||
+                              shift.originalClockOut != null) ...[
+                            const SizedBox(height: 5),
+                            Text(
+                              'Giờ chấm gốc: '
+                              '${DateFormat('HH:mm').format((shift.originalClockIn ?? shift.clockIn).toLocal())} → '
+                              '${(shift.originalClockOut ?? shift.clockOut) != null ? DateFormat('HH:mm').format((shift.originalClockOut ?? shift.clockOut)!.toLocal()) : "Chưa chốt"}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: _kMuted,
+                              ),
+                            ),
+                          ],
+                          if (_canViewMoney &&
+                              (calc.bonusReasons.isNotEmpty ||
+                                  calc.penaltyReasons.isNotEmpty)) ...[
+                            const SizedBox(height: 6),
+                            ...calc.bonusReasons.map(
+                              (r) => Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  r,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFF16A34A),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            ...calc.penaltyReasons.map(
+                              (r) => Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  r,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: _kRed,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (logs.isNotEmpty || shift.hasAdjustment) ...[
+                            const SizedBox(height: 8),
+                            ShiftAdjustmentTimeline(
+                              shift: shift,
+                              logs: logs,
+                              loading: snap.connectionState ==
+                                  ConnectionState.waiting,
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExceptionBadge(String text, Color color, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 10.5,
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -4820,28 +6044,58 @@ class _StaffInfo {
 class _StaffStatsAccumulator {
   int shiftsCount = 0;
   double hoursCount = 0.0;
+  int adjustmentMinutes = 0;
+  bool isWorkingNow = false;
+  double estimatedPay = 0.0;
+  double runningPay = 0.0;
+  int pendingOtCount = 0;
+  int adjustedShiftCount = 0;
   int lateCount = 0;
+  int forgotCount = 0;
   int mismatchCount = 0;
   int noGpsCount = 0;
+  final List<ShiftRecord> shiftRecords = [];
 }
 
 class _StaffReportRow {
+  final String userId;
   final String name;
   final String role;
   final int shifts;
   final double hours;
+  final int adjustmentMinutes;
+  final bool isWorkingNow;
+  final double estimatedPay;
+  final double runningPay;
+  final bool hasSalaryConfig;
+  final int pendingOtCount;
+  final int adjustedShiftCount;
   final int lateCount;
+  final int forgotCount;
   final int mismatchCount;
   final int noGpsCount;
+  final List<ShiftRecord> shiftRecords;
+  final StaffSalaryConfig? salaryConfig;
 
   _StaffReportRow({
+    required this.userId,
     required this.name,
     required this.role,
     required this.shifts,
     required this.hours,
+    this.adjustmentMinutes = 0,
+    this.isWorkingNow = false,
+    this.estimatedPay = 0,
+    this.runningPay = 0,
+    this.hasSalaryConfig = false,
+    this.pendingOtCount = 0,
+    this.adjustedShiftCount = 0,
     required this.lateCount,
+    this.forgotCount = 0,
     required this.mismatchCount,
     required this.noGpsCount,
+    this.shiftRecords = const [],
+    this.salaryConfig,
   });
 }
 

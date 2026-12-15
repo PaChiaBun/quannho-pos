@@ -81,10 +81,14 @@
 - Mặc định TẮT — chủ quán bật thủ công trong Cài đặt module
 
 ### 🍽️ Kho Chuyên Nghiệp (index 11)
-- `modules/kho_chuyen_nghiep/` (8 screens + 1 repo + 1 provider)
-- Định lượng công thức, lệnh sản xuất, trừ kho nguyên liệu tự động
-- Tích hợp POS: bán 1 món → tự trừ nguyên liệu theo công thức
-- Mặc định TẮT — dành cho nhà hàng/quán cần quản lý COGS
+- `modules/kho_chuyen_nghiep/` (10 screens + 1 model file + 1 repo + 1 provider)
+- **Phân quyền chi tiết** (`kho_pro.view_cost`, `kho_pro.manage_recipe`, `kho_pro.production_waste`, `kho_pro.approve_count`): mặc định ẩn giá vốn/biên lãi và khoá kiểm mù đối với Bếp/Bar/Kho
+- **Công thức v2**: chọn NL/món POS có tìm kiếm, tạo nhanh Bán thành phẩm (`semi_finished`), công thức lồng nhau (`sub_recipe_id`), định lượng Modifier (hệ số Size & NL phụ Extra), quy trình SOP từng bước, hạn dùng mẻ (`shelf_life_hours`), nhân bản, lọc món POS chưa có công thức, chế độ Bếp/SOP (ẩn giá vốn, nhân mẻ ×1..×10, tích từng bước)
+- **Sản xuất v2**: ghi nhận sản lượng thực thu (`actual_output_qty`), danh sách chuẩn bị tổng hợp (Prep List) gộp NL của các lệnh chờ, hoàn tác lệnh SX có lý do (chỉ Quản lý/Chủ quán), theo dõi HSD mẻ sơ chế
+- **Kiểm kê v2**: nhập 2 đơn vị (hộp/lon + ml/g), chế độ Kiểm mù (Blind Count), lưu & khôi phục bản nháp, xác nhận kèm tiền lệch, lịch sử kiểm kê & chi tiết dòng
+- **Báo cáo F&B**: Đối soát Thực tế vs Lý thuyết (Variance + Hao hụt theo lý do + % Food Cost), Menu Engineering (ma trận BCG 4 nhóm), Tiêu thụ & Sản lượng; chọn phương pháp tính giá vốn (`Latest` vs `WAC`)
+- **Đặt hàng & HSD**: Cảnh báo lô nhập & mẻ SX sắp hết hạn/quá hạn, gợi ý đặt hàng theo Par Level + Days-of-Supply với 1 chạm tạo Phiếu nhập hàng (kèm HSD từng dòng & cảnh báo tăng giá ≥ 10%), chuyển kho nội bộ giữa các chi nhánh cùng Chủ quán, cảnh báo 86'd mềm (`Thiếu NL` / `~N`) trên POS/Bàn (không khoá bán), panel Tablet/PC tương tác
+- Mặc định TẮT — dành cho nhà hàng/quán cần quản lý COGS chuyên sâu
 
 ### 💰 Lương (index 12)
 - `modules/tinhluong/` — trung tâm chính sách, kỳ lương, phiếu lương và báo cáo vận hành

@@ -1,11 +1,11 @@
 ---
 module: tinhluong
 ten: Lương
-phien_ban: 1.0.5+20
-cap_nhat: 2026-10-23
+phien_ban: 1.0.9+39
+cap_nhat: 2026-12-13
 nguon:
   - lib/main.dart (_TinhLuongRouteScreen: quản lý vs nhân viên)
-  - lib/modules/tinhluong/screens/tinhluong_screen.dart, period_detail_screen.dart, record_detail_screen.dart, staff_salary_config_screen.dart, payroll_report_screen.dart, my_payslip_screen.dart, dispute_sheet.dart
+  - lib/modules/tinhluong/screens/tinhluong_screen.dart, period_detail_screen.dart, record_detail_screen.dart, staff_salary_config_screen.dart, payroll_report_screen.dart, payroll_report_summary_tab.dart, my_payslip_screen.dart, dispute_sheet.dart
   - lib/modules/tinhluong/repository/tinhluong_repository.dart (markRecordPaid, confirmStaffPaid, recordPayrollExpense), services/payroll_evaluation_service.dart
   - .docs/Ai_Boom/cac-module/quy-chuan-cham-cong-tinh-luong-chuan.md (đặc tả — đối chiếu ở Ghi chú cho Chủ Quán)
 ---
@@ -30,15 +30,15 @@ nguon:
 ## Các việc thường làm
 
 ### 1. Cấu hình lương (làm trước khi tạo kỳ)
-1. **"Cấu hình lương"** → **"Trung tâm chính sách lương"** ("Thiết lập chung theo vị trí trước, tinh chỉnh riêng cho từng nhân viên sau").
-2. Chọn **"Theo vị trí"** (cả nhóm Thu ngân, Phục vụ…) hoặc **"Theo nhân viên"** (từng người). Danh sách lọc **"Đã cấu hình" / "Chưa cấu hình"**.
-3. Bấm **"Thiết lập chính sách"** (theo vị trí) hoặc chạm một người, điền:
-   - **"1. Phạm vi áp dụng"** — mặc định chỉ bổ sung người **chưa cấu hình**, không đè thiết lập riêng.
-   - **"2. Cách tính thu nhập chính"**: **Theo giờ** ("Đơn giá giờ thường (đ/giờ)"), **Cố định** ("Lương cố định mỗi tháng (đ)"), **Cố định + OT**, **Theo ngày** ("Đơn giá ngày (đ/ngày)"), **Tùy chỉnh**; **"Số ngày công chuẩn trong kỳ"** (mặc định 26).
-   - **"3. Tăng ca (OT)"**: **"Ngưỡng bắt đầu OT (giờ/ca)"** (mặc định 8), **"Hệ số OT (ví dụ 1.5)"** (mặc định 1.5).
-   - **"4. Thưởng & phụ cấp"** (thưởng thêm cho nhân viên): **"Thưởng cố định mỗi kỳ (đ)"**, **"Thưởng đủ ngày công (đ)"**, **"Phụ cấp cố định mỗi kỳ (đ)"**.
-   - **"5. Khấu trừ"**: đi trễ có bị trừ hay không cài ở **"Khấu trừ đi muộn (đ/lần)"** (mặc định 50.000).
-4. **"Áp dụng cho người chưa cấu hình"** (theo vị trí) hoặc **"Lưu cấu hình"** (từng người).
+1. Mở **"Cấu hình lương"** để cài lương cho nhân viên — thanh tiến độ hiển thị số **nhân viên đã cấu hình** (không tính **Chủ quán** vào số bắt buộc; nếu muốn cài lương riêng cho Chủ quán, mở mục **"Chủ quán (không bắt buộc)"** thu gọn ở cuối tab "Theo vị trí"). Trên thanh tiêu đề có nút mở nhanh **Báo cáo lương**.
+2. Chọn **"Theo vị trí"** (vị trí chưa cài lương hiện lên trước; mỗi thẻ hiển thị rõ mức lương, OT, thưởng, khấu trừ đang áp dụng) hoặc **"Theo nhân viên"** (xem trực tiếp mức lương của từng người; lọc **"Tất cả" / "Đã cấu hình" / "Chưa cấu hình"**).
+3. Bấm **"Thiết lập chính sách"** (theo vị trí) hoặc chạm vào một nhân viên để mở biểu mẫu thống nhất:
+   - **Phạm vi áp dụng** (khi cài theo vị trí): nhóm còn người chưa cài lương sẽ mặc định chỉ áp cho **người chưa cấu hình** để không đè thiết lập riêng; nếu cả nhóm đã cài đủ thì mặc định chọn **Cập nhật cho cả nhóm**.
+   - **Cách tính lương**: chọn trực tiếp **Theo giờ** ("Đơn giá giờ thường (đ/giờ)"), **Lương tháng** ("Lương cố định mỗi tháng (đ)"), **Tháng + OT** (lương tháng cộng OT: "Lương cố định mỗi tháng (đ)" + "Đơn giá 1 giờ OT (đ/giờ)"), **Theo ngày** ("Đơn giá ngày (đ/ngày)") hoặc **Kết hợp** ("Lương cơ bản mỗi tháng (đ)" + "Đơn giá giờ thường (đ/giờ)"). Có **chip chọn nhanh** (ví dụ `20k`, `25k`, `30k`, `35k` hoặc `5tr`, `7tr`, `8tr`, `10tr`) và hộp **Ví dụ tính thử** tự tính minh họa theo thông số vừa nhập.
+   - **Biểu tượng chấm than gợi ý** bên cạnh từng thông số: bấm vào để xem giải thích **"Cái này là gì?"** và **"Gợi ý nên chỉnh"** theo thực tế quán F&B.
+   - **Tùy chỉnh nâng cao** (mặc định thu gọn): chạm để mở khi cần chỉnh **Tăng ca (OT)** ("Ngưỡng bắt đầu OT (giờ/ca)", mặc định 8; "Hệ số OT", mặc định 1.5), **Thưởng & phụ cấp** ("Thưởng cố định mỗi kỳ (đ)", "Thưởng đủ ngày công (đ)", "Số ngày công chuẩn trong kỳ", mặc định 26, "Phụ cấp cố định mỗi kỳ (đ)"), **Khấu trừ đi muộn** (có công tắc bật/tắt nhanh và "Khấu trừ đi muộn (đ/lần)", mặc định 50.000).
+   - Khi nhập số trên điện thoại, thanh nút **↑ / ↓** và **Xong** hiện ngay trên bàn phím để chuyển ô hoặc ẩn bàn phím; ô số có nút **X** xóa nhanh và tự đổi dấu phẩy thập phân.
+4. Bấm **"Áp dụng cho người chưa cấu hình"** / **"Cập nhật cho cả nhóm (N)"** (theo vị trí) hoặc **"Lưu cấu hình"** (từng người).
 
 > Mở nhanh từ hồ sơ nhân viên: Nhân viên → chạm người → **"⚙️ Mở Cấu Hình Lương Nâng Cao"**.
 
@@ -71,13 +71,14 @@ nguon:
 > Trả lương **chưa tự ghi khoản chi vào Thu Chi** — ghi tay ở Thu Chi ("− Ghi chi", danh mục "Lương nhân viên") để sổ quỹ đúng.
 
 ### 6. Nhân viên xem phiếu, xác nhận, khiếu nại
-1. Nhân viên mở **Tính Lương** → **"Lương của tôi"**: các kỳ đã gửi duyệt / đã duyệt / đã trả; **Tổng giờ**, **Tăng ca**, ngày nghỉ, số lần muộn, **"Thực lĩnh"**; chạm để xem **"Chi tiết khoản lương"** và **"Chấm công"**.
+1. Nhân viên mở **Tính Lương** → **"Lương của tôi"**: các kỳ đã gửi duyệt / đã duyệt / đã trả; **Tổng giờ**, **Tăng ca**, ngày nghỉ, số lần muộn, **"Thực lĩnh"**; chạm để xem **"Chi tiết khoản lương"** và **"Chấm công"**. Phần **"LỊCH SỬ LÀM VIỆC & THU NHẬP CA"** tính đúng theo cấu hình lương riêng của nhân viên và hiện rõ **"Lịch sử điều chỉnh minh bạch"** (người chỉnh, số phút cộng/trừ, giờ gốc → giờ mới và lý do) ngay dưới từng ca có chỉnh sửa.
 2. Khi quản lý đã trả: "Quản lý đã chuyển … qua …" → bấm **"✅ XÁC NHẬN ĐÃ NHẬN ĐỦ LƯƠNG"** → "✅ Đã xác nhận thành công". Nếu lỗi, app báo đúng lý do (ví dụ "Chỉ nhân viên nhận lương được xác nhận đã nhận.").
 3. Sai: **"Phản hồi / Khiếu nại"** → **"Gửi phản hồi / khiếu nại"** → chọn **"Vấn đề là gì?"** (giờ làm, OT, thưởng, khấu trừ sai, khác…) → **"Mô tả chi tiết vấn đề..."** (≤ 500 ký tự) → **"Gửi khiếu nại"**. Trạng thái "Đang chờ quản lý phản hồi".
 4. Quản lý: mở phiếu nhân viên → **"Trả lời khiếu nại"** → **"Trả lời"**.
 
 ### 7. Báo cáo lương
-- **"Báo cáo lương"**: tab **"Tổng Quan Kỳ"** (Tổng Nhân Viên Làm Việc, Tổng Số Giờ Tích Lũy, Chi Phí Lương Ca Tạm Tính) và **"Theo Nhân Viên"**. Duyệt OT / xác nhận ca quên chốt ngay tại đây (cần quyền).
+- **"Báo cáo lương"**: chọn lọc **"Hôm nay" / "Tuần này" / "Tháng này"** (có tính cả ca đang làm trong ngày) hoặc xem theo kỳ lương (có nút **"Xem hôm nay"** để thoát chế độ kỳ lương); gồm tab **"Tổng Quan Kỳ"** (Tổng Nhân Viên Làm Việc, Tổng Số Giờ Tích Lũy, Chi Phí Lương Ca Tạm Tính) và **"Theo Nhân Viên"**. Duyệt OT / xác nhận ca quên chốt ngay tại đây (cần quyền).
+- Trong module **Báo cáo**: mở tab **"Nhân viên"** để xem nhanh tiền công hằng ngày của từng nhân viên, hoặc mở tab **"Lương"** để xem tổng quỹ lương, các kỳ lương gần đây và mở thẳng **Báo cáo lương chi tiết**, **Cấu hình lương** hay **Sổ Tính Lương**.
 - Trong kỳ: **"Báo cáo KPI"**.
 
 ### 8. Hoa hồng, chia phần trăm doanh thu cho nhân viên, thợ
@@ -106,6 +107,7 @@ Muốn trả thêm theo doanh số: tự tính số tiền rồi nhập vào "Th
 ## Liên quan module khác
 - **Chấm công**: nguồn giờ làm, OT, đi muộn, quên chốt.
 - **Nhân viên**: vị trí, hồ sơ, mở cấu hình lương.
+- **Báo cáo**: tab **Lương** và lối tắt trong tab **Nhân viên** dẫn sang Báo cáo lương chi tiết, Cấu hình lương và Sổ Tính Lương.
 - **Thu Chi**: ghi tay khoản chi lương.
 
 ## Ghi chú cho Chủ Quán (không đưa cho khách)

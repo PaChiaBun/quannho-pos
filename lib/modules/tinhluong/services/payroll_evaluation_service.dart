@@ -86,25 +86,7 @@ class PayrollEvaluationService {
         final m = r as Map<String, dynamic>;
         final uid = m['user_id'] as String? ?? '';
         final userName = memberMap[uid]?.name ?? 'Nhân viên';
-
-        return ShiftRecord(
-          id: m['id'] as String,
-          userId: uid,
-          userName: userName,
-          clockIn: DateTime.parse(m['clock_in'] as String),
-          clockOut: m['clock_out'] != null ? DateTime.parse(m['clock_out'] as String) : null,
-          source: m['source'] as String? ?? 'app',
-          note: m['note'] as String? ?? '',
-          isOtApproved: m['is_ot_approved'] as bool? ?? false,
-          otReason: m['ot_reason'] as String?,
-          otApprovedBy: m['ot_approved_by'] as String?,
-          isForgotClockout: m['is_forgot_clockout'] as bool? ?? false,
-          isManagerOverridden: m['is_manager_overridden'] as bool? ?? false,
-          overrideReason: m['override_reason'] as String?,
-          overrideBy: m['override_by'] as String?,
-          isLate: (m['is_late'] as bool?) ?? false,
-          lateMinutes: (m['late_minutes'] as num?)?.toInt() ?? 0,
-        );
+        return ShiftRecord.fromMap(m, userName: userName);
       }).toList();
 
       final Map<String, List<ShiftRecord>> userShiftMap = {};
@@ -146,11 +128,10 @@ class PayrollEvaluationService {
 
         for (final s in shifts) {
           if (s.clockOut == null) continue;
-          final duration = s.clockOut!.difference(s.clockIn);
-          final hours = duration.inMinutes / 60.0;
+          final hours = s.billableMinutes / 60.0;
           if (hours <= 0) continue;
 
-          if (s.isLate) {
+          if (s.isLate && !s.lateWaived) {
             shiftLateCount++;
           }
 

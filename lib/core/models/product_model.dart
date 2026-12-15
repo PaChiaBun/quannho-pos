@@ -16,6 +16,9 @@ class ProductModel {
   final String productType;
   final double stockQty;
   final double minStock;
+  final double parStock; // Tồn mục tiêu (Par Level) để gợi ý đặt hàng
+  final String? preferredSupplierId; // NCC ưu tiên / nhập gần nhất
+  final double? shelfLifeHours; // Hạn dùng sau khi mở/pha chế (giờ)
   final double sellPrice;
   final double costPrice;
   final double costPriceLatest; // ‼️ FIX: giá nhập mới nhất (từ purchase_orders)
@@ -40,6 +43,9 @@ class ProductModel {
     required this.productType,
     required this.stockQty,
     required this.minStock,
+    this.parStock = 0,
+    this.preferredSupplierId,
+    this.shelfLifeHours,
     required this.sellPrice,
     required this.costPrice,
     this.costPriceLatest = 0,
@@ -65,6 +71,9 @@ class ProductModel {
         productType: m['product_type'] as String? ?? 'finished',
         stockQty: (m['stock_qty'] as num?)?.toDouble() ?? 0,
         minStock: (m['min_stock'] as num?)?.toDouble() ?? 0,
+        parStock: (m['par_stock'] as num?)?.toDouble() ?? 0,
+        preferredSupplierId: m['preferred_supplier_id'] as String?,
+        shelfLifeHours: (m['shelf_life_hours'] as num?)?.toDouble(),
         sellPrice: (m['sell_price'] as num?)?.toDouble() ?? 0,
         costPrice: (m['cost_price'] as num?)?.toDouble() ?? 0,
         costPriceLatest: (m['cost_price_latest'] as num?)?.toDouble() ?? 0,
@@ -94,6 +103,9 @@ class ProductModel {
         'product_type': productType,
         'stock_qty': stockQty,
         'min_stock': minStock,
+        'par_stock': parStock,
+        if (preferredSupplierId != null) 'preferred_supplier_id': preferredSupplierId,
+        if (shelfLifeHours != null) 'shelf_life_hours': shelfLifeHours,
         'sell_price': sellPrice,
         'cost_price': costPrice,
         'cost_price_latest': costPriceLatest,
@@ -123,6 +135,9 @@ class ProductModel {
     String? productType,
     double? stockQty,
     double? minStock,
+    double? parStock,
+    String? preferredSupplierId,
+    double? shelfLifeHours,
     double? sellPrice,
     double? costPrice,
     double? costPriceLatest,
@@ -147,6 +162,9 @@ class ProductModel {
       productType: productType ?? this.productType,
       stockQty: stockQty ?? this.stockQty,
       minStock: minStock ?? this.minStock,
+      parStock: parStock ?? this.parStock,
+      preferredSupplierId: preferredSupplierId ?? this.preferredSupplierId,
+      shelfLifeHours: shelfLifeHours ?? this.shelfLifeHours,
       sellPrice: sellPrice ?? this.sellPrice,
       costPrice: costPrice ?? this.costPrice,
       costPriceLatest: costPriceLatest ?? this.costPriceLatest,

@@ -18,7 +18,16 @@ String wasteTimeLabel(Object? createdAt) {
 
 /// Ghi hao hụt: đổ bỏ, hết hạn, hư hỏng, đổ vỡ, mất. Trừ kho nguyên tử ở server.
 class StockWasteScreen extends ConsumerStatefulWidget {
-  const StockWasteScreen({super.key});
+  final StockItem? initialItem;
+  final String? initialProductId;
+  final String? initialReason;
+
+  const StockWasteScreen({
+    super.key,
+    this.initialItem,
+    this.initialProductId,
+    this.initialReason,
+  });
 
   @override
   ConsumerState<StockWasteScreen> createState() => _StockWasteScreenState();
@@ -34,6 +43,7 @@ class _StockWasteScreenState extends ConsumerState<StockWasteScreen> {
   ];
 
   StockItem? _item;
+  bool _initialApplied = false;
   String _reason = 'waste';
   bool _useSubUnit = false; // nhập theo đơn vị quy cách (ml/g) thay vì đơn vị kho
   final _qty = TextEditingController();
@@ -44,6 +54,12 @@ class _StockWasteScreenState extends ConsumerState<StockWasteScreen> {
   @override
   void initState() {
     super.initState();
+    _item = widget.initialItem;
+    if (widget.initialItem != null) _initialApplied = true;
+    if (widget.initialReason != null &&
+        _reasons.any((r) => r.$1 == widget.initialReason)) {
+      _reason = widget.initialReason!;
+    }
     _recent = ref.read(khoProRepositoryProvider).fetchRecentWaste();
   }
 
@@ -124,6 +140,8 @@ class _StockWasteScreenState extends ConsumerState<StockWasteScreen> {
             reason: _reason,
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
           );
+      ref.invalidate(expiringBatchesProvider);
+      ref.invalidate(reorderSuggestionsProvider);
       HapticFeedback.mediumImpact();
       if (!mounted) return;
       _toast('Đã ghi hao hụt ${item.formatQty(q)} — tồn còn ${item.formatQty(left)}');
@@ -147,6 +165,15 @@ class _StockWasteScreenState extends ConsumerState<StockWasteScreen> {
   Widget build(BuildContext context) {
     final stockAsync = ref.watch(allStockProvider);
     final all = stockAsync.value ?? const <StockItem>[];
+    if (!_initialApplied &&
+        widget.initialProductId != null &&
+        all.isNotEmpty) {
+      final matched = all.where((i) => i.id == widget.initialProductId);
+      if (matched.isNotEmpty) {
+        _item = matched.first;
+      }
+      _initialApplied = true;
+    }
     final nameById = {for (final i in all) i.id: i};
     final q = _qtyInStockUnit;
 

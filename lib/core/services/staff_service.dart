@@ -82,6 +82,10 @@ const kAllActions = [
   'ban.manage_structure', // Thêm/Sửa/Xoá bàn & khu vực
   'kho.edit_quantity', // Sửa số lượng tồn kho
   'kho.delete_item', // Xoá sản phẩm khỏi kho
+  'kho_pro.view_cost', // Xem giá vốn món, lãi gộp & báo cáo Food Cost
+  'kho_pro.manage_recipe', // Tạo, sửa, nhân bản và xoá công thức
+  'kho_pro.production_waste', // Chạy lệnh SX, ghi hao hụt & đếm kiểm kê
+  'kho_pro.approve_count', // Duyệt lệch kiểm kê, tắt kiểm mù & hoàn tác SX
   'finance.view_all', // Xem toàn bộ thu chi
   'report.view', // Xem báo cáo doanh thu
   'tinhluong.view_all',
@@ -114,6 +118,26 @@ const kActionMeta = <String, (String, String, String)>{
   ),
   'kho.edit_quantity': ('Sửa số lượng tồn', 'Chỉnh tồn kho thủ công', 'Kho'),
   'kho.delete_item': ('Xoá sản phẩm kho', 'Xoá vĩnh viễn khỏi kho', 'Kho'),
+  'kho_pro.view_cost': (
+    'Xem giá vốn & Food Cost',
+    'Xem giá vốn từng món, lãi gộp và báo cáo Food Cost/BCG',
+    'Kho CN',
+  ),
+  'kho_pro.manage_recipe': (
+    'Tạo / sửa công thức',
+    'Tạo, sửa, nhân bản, gắn modifier và xoá công thức',
+    'Kho CN',
+  ),
+  'kho_pro.production_waste': (
+    'Sản xuất & ghi hao hụt',
+    'Chạy lệnh sản xuất, ghi hao hụt và đếm kiểm kê kho',
+    'Kho CN',
+  ),
+  'kho_pro.approve_count': (
+    'Duyệt kiểm kê & hoàn tác SX',
+    'Xác nhận chênh lệch kiểm kê, tắt kiểm mù và hoàn tác lệnh SX',
+    'Kho CN',
+  ),
   'finance.view_all': (
     'Xem toàn bộ thu chi',
     'Xem doanh thu & chi phí',
@@ -174,6 +198,10 @@ const kDefaultActionPerms = <String, List<String>>{
     'ban.manage_structure',
     'kho.edit_quantity',
     'kho.delete_item',
+    'kho_pro.view_cost',
+    'kho_pro.manage_recipe',
+    'kho_pro.production_waste',
+    'kho_pro.approve_count',
     'finance.view_all',
     'report.view',
     'tinhluong.view_all',
@@ -192,6 +220,10 @@ const kDefaultActionPerms = <String, List<String>>{
     'ban.manage_structure',
     'kho.edit_quantity',
     'kho.delete_item',
+    'kho_pro.view_cost',
+    'kho_pro.manage_recipe',
+    'kho_pro.production_waste',
+    'kho_pro.approve_count',
     'finance.view_all',
     'report.view',
     'tinhluong.view_all',
@@ -204,7 +236,11 @@ const kDefaultActionPerms = <String, List<String>>{
   'cashier': ['pos.apply_discount', 'pos.view_history', 'pos.checkout'],
   'waiter': <String>[],
   'kitchen': <String>[],
-  'stock': ['kho.edit_quantity'],
+  'stock': [
+    'kho.edit_quantity',
+    'kho_pro.production_waste',
+    'kho_pro.manage_recipe',
+  ],
 };
 
 class StaffService {
@@ -253,6 +289,14 @@ class StaffService {
     if (mods.contains('kho') || mods.contains('kho_pro')) {
       perms.add('kho.edit_quantity');
       perms.add('kho.delete_item');
+    }
+    // Quyền chi tiết Kho Chuyên Nghiệp: mặc định ẩn giá vốn & duyệt lệch với nhân viên thường
+    if (mods.contains('kho_pro')) {
+      perms.add('kho_pro.production_waste');
+      final canon = roleName != null ? canonicalRole(roleName) : '';
+      if (canon == 'stock') {
+        perms.add('kho_pro.manage_recipe');
+      }
     }
 
     // Module finance (Thu chi)
@@ -1076,6 +1120,37 @@ class StaffService {
   // ══════════════════════════════════════════════════════════════════════════
   // CHẤM CÔNG
   // ══════════════════════════════════════════════════════════════════════════
+  /// Gọi RPC máy chủ tự động cắt các ca đang mở vượt ngưỡng (khung ca + 2h hoặc trần 14h).
+  /// Trả về danh sách các ca vừa bị tự cắt (rỗng nếu không có hoặc mất mạng).
+  static Future<List<Map<String, dynamic>>> autoCloseStaleShifts({
+    required String storeId,
+    String? userId,
+    int maxHours = 14,
+  }) async {
+    final db = _db;
+    if (db == null || storeId.isEmpty) return const [];
+    try {
+      final params = <String, dynamic>{
+        'p_store_id': storeId,
+        'p_max_hours': maxHours,
+      };
+      if (userId != null && userId.isNotEmpty) {
+        params['p_user_id'] = userId;
+      }
+      final res = await db.rpc('auto_close_stale_shifts_v1', params: params);
+      if (res is List) {
+        return res
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+      return const [];
+    } catch (e) {
+      debugPrint('[StaffService.autoCloseStaleShifts] $e');
+      return const [];
+    }
+  }
+
   static Future<String?> clockIn(
     String userId,
     String storeId, {
@@ -1088,7 +1163,11 @@ class StaffService {
   }) async {
     final db = _db;
     if (db == null) return null;
-    // Kiểm tra đã có ca mở chưa
+
+    // 1. Tự động cắt ca cũ quá hạn phía máy chủ (theo khung ca + 2h hoặc trần 14h)
+    await autoCloseStaleShifts(storeId: storeId, userId: userId);
+
+    // 2. Kiểm tra đã có ca mở chưa
     final open = await db
         .from('staff_shifts')
         .select('id, clock_in, note')
@@ -1102,13 +1181,14 @@ class StaffService {
       final openClockIn = DateTime.parse(openClockInStr).toLocal();
       final nowLocal = DateTime.now();
 
+      final isTooOld = nowLocal.difference(openClockIn).inHours >= 14;
       final isOpenFromPastDay =
           openClockIn.year != nowLocal.year ||
           openClockIn.month != nowLocal.month ||
           openClockIn.day != nowLocal.day;
 
-      if (isOpenFromPastDay) {
-        // Tự động đóng ca cũ cách đây hơn 1 ngày
+      if (isTooOld || isOpenFromPastDay) {
+        // Fallback nếu RPC chưa chạy: tự đóng ca cũ tối đa +8h
         final autoClockOutTime = openClockIn.add(const Duration(hours: 8));
         final finalClockOut = autoClockOutTime.isAfter(nowLocal)
             ? nowLocal
@@ -1116,8 +1196,8 @@ class StaffService {
 
         final existingNote = open['note'] as String? ?? '';
         final newNote = existingNote.isEmpty
-            ? '[Hệ thống tự động kết ca do quên đóng]'
-            : '$existingNote\n[Hệ thống tự động kết ca do quên đóng]';
+            ? '[Hệ thống tự cắt công +8h do quên đóng ca]'
+            : '$existingNote\n[Hệ thống tự cắt công +8h do quên đóng ca]';
 
         await db
             .from('staff_shifts')
@@ -1125,6 +1205,7 @@ class StaffService {
               'clock_out': finalClockOut.toUtc().toIso8601String(),
               'note': newNote,
               'is_forgot_clockout': true,
+              'auto_closed_at': nowLocal.toUtc().toIso8601String(),
             })
             .eq('id', openId);
       } else {
@@ -1184,7 +1265,8 @@ class StaffService {
     return res['id'] as String;
   }
 
-  static Future<void> clockOut(
+  /// Trả về bản ghi sau khi máy chủ cập nhật (bao gồm giờ `clock_out` nếu trigger tự cắt do quá hạn).
+  static Future<Map<String, dynamic>?> clockOut(
     String shiftId, {
     String? photoUrl,
     double? latitude,
@@ -1193,7 +1275,7 @@ class StaffService {
     String? driveFileId,
   }) async {
     final db = _db;
-    if (db == null) return;
+    if (db == null) return null;
     final data = <String, dynamic>{
       'clock_out': DateTime.now().toUtc().toIso8601String(),
     };
@@ -1202,8 +1284,14 @@ class StaffService {
     if (longitude != null) data['longitude_out'] = longitude;
     if (address != null) data['address_out'] = address;
     if (driveFileId != null) data['drive_file_id_out'] = driveFileId;
-    await db.from('staff_shifts').update(data).eq('id', shiftId);
+    final updated = await db
+        .from('staff_shifts')
+        .update(data)
+        .eq('id', shiftId)
+        .select('id, clock_in, clock_out, is_forgot_clockout, auto_closed_at, note')
+        .maybeSingle();
     AppLogger.info('auth', 'Nhan vien ket thuc ca lam (Clock-Out) thanh cong.');
+    return updated;
   }
 
   // ── Manager: Sửa giờ vào/ra ca ──────────────────────────────────────────
@@ -1301,33 +1389,10 @@ class StaffService {
       final nameMap = await _resolveStaffNames(db, storeId, userIds);
 
       return rows.map<ShiftRecord>((r) {
-        final uid = r['user_id'] as String;
+        final m = r as Map<String, dynamic>;
+        final uid = m['user_id'] as String;
         final name = nameMap[uid] ?? 'Nhân viên';
-        return ShiftRecord(
-          id: r['id'] as String,
-          userId: uid,
-          userName: name,
-          clockIn: DateTime.parse(r['clock_in'] as String).toLocal(),
-          clockOut: r['clock_out'] != null
-              ? DateTime.parse(r['clock_out'] as String).toLocal()
-              : null,
-          source: 'manual',
-          note: '',
-          photoUrl: r['photo_url'] as String?,
-          address: r['address'] as String?,
-          latitude: (r['latitude'] as num?)?.toDouble(),
-          longitude: (r['longitude'] as num?)?.toDouble(),
-          driveFileId: r['drive_file_id'] as String?,
-          isOtApproved: (r['is_ot_approved'] as bool?) ?? false,
-          otReason: r['ot_reason'] as String?,
-          otApprovedBy: r['ot_approved_by'] as String?,
-          isForgotClockout: (r['is_forgot_clockout'] as bool?) ?? false,
-          isManagerOverridden: (r['is_manager_overridden'] as bool?) ?? false,
-          overrideReason: r['override_reason'] as String?,
-          overrideBy: r['override_by'] as String?,
-          isLate: (r['is_late'] as bool?) ?? false,
-          lateMinutes: (r['late_minutes'] as num?)?.toInt() ?? 0,
-        );
+        return ShiftRecord.fromMap(m, userName: name);
       }).toList();
     } catch (e, st) {
       debugPrint('[StaffService.getShifts] ERROR: $e\n$st');
@@ -1378,33 +1443,10 @@ class StaffService {
       final nameMap = await _resolveStaffNames(db, storeId, userIds);
 
       return rows.map<ShiftRecord>((r) {
-        final uid = r['user_id'] as String;
+        final m = r as Map<String, dynamic>;
+        final uid = m['user_id'] as String;
         final name = nameMap[uid] ?? 'Nhân viên';
-        return ShiftRecord(
-          id: r['id'] as String,
-          userId: uid,
-          userName: name,
-          clockIn: DateTime.parse(r['clock_in'] as String).toLocal(),
-          clockOut: r['clock_out'] != null
-              ? DateTime.parse(r['clock_out'] as String).toLocal()
-              : null,
-          source: 'manual',
-          note: '',
-          photoUrl: r['photo_url'] as String?,
-          address: r['address'] as String?,
-          latitude: (r['latitude'] as num?)?.toDouble(),
-          longitude: (r['longitude'] as num?)?.toDouble(),
-          driveFileId: r['drive_file_id'] as String?,
-          isOtApproved: (r['is_ot_approved'] as bool?) ?? false,
-          otReason: r['ot_reason'] as String?,
-          otApprovedBy: r['ot_approved_by'] as String?,
-          isForgotClockout: (r['is_forgot_clockout'] as bool?) ?? false,
-          isManagerOverridden: (r['is_manager_overridden'] as bool?) ?? false,
-          overrideReason: r['override_reason'] as String?,
-          overrideBy: r['override_by'] as String?,
-          isLate: (r['is_late'] as bool?) ?? false,
-          lateMinutes: (r['late_minutes'] as num?)?.toInt() ?? 0,
-        );
+        return ShiftRecord.fromMap(m, userName: name);
       }).toList();
     } catch (e) {
       return [];
@@ -1412,10 +1454,216 @@ class StaffService {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // XÁC NHẬN ĐIỀU CHỈNH CA — AUDIT LOG
+  // XÁC NHẬN & ĐIỀU CHỈNH CA — AUDIT LOG MINH BẠCH CHO NHÂN VIÊN
   // ══════════════════════════════════════════════════════════════════════════
 
-  static Future<void> approveOt({
+  /// Kiểm tra vai trò quản lý chấm công thống nhất (hỗ trợ cả "Quản lý nhà hàng", "Quản lý ca"...).
+  static bool isAttendanceManagerRole({
+    required bool isOwner,
+    required String role,
+  }) {
+    if (isOwner) return true;
+    final canonical = canonicalRole(role);
+    return canonical == 'owner' || canonical == 'manager';
+  }
+
+  static bool _isMissingRpcError(Object e) {
+    final s = e.toString().toLowerCase();
+    return s.contains('pgrst202') ||
+        s.contains('42883') ||
+        s.contains('could not find the function') ||
+        s.contains('does not exist');
+  }
+
+  static String friendlyShiftError(Object e) {
+    final s = e.toString();
+    if (s.contains('SHIFT_PAYROLL_LOCKED')) {
+      return 'Kỳ lương chứa ca này đã duyệt hoặc đã trả, không thể chỉnh sửa.';
+    }
+    if (s.contains('SHIFT_MANAGER_ONLY')) {
+      return 'Chỉ Chủ quán hoặc Quản lý mới có quyền chỉnh sửa ca làm việc.';
+    }
+    if (s.contains('SHIFT_REASON_REQUIRED')) {
+      return 'Vui lòng nhập lý do điều chỉnh để nhân viên đối chiếu.';
+    }
+    if (s.contains('SHIFT_NEGATIVE_DURATION')) {
+      return 'Tổng thời gian ca sau khi trừ không thể nhỏ hơn 0 phút.';
+    }
+    if (s.contains('SHIFT_INVALID_RANGE')) {
+      return 'Giờ ra ca phải sau giờ vào ca.';
+    }
+    if (s.contains('SHIFT_TOO_LONG')) {
+      return 'Thời lượng ca sau điều chỉnh không được vượt quá 24 giờ.';
+    }
+    if (s.contains('SHIFT_DELTA_OUT_OF_RANGE')) {
+      return 'Mỗi lần chỉ được cộng hoặc trừ tối đa 12 giờ (720 phút).';
+    }
+    if (s.contains('SHIFT_STAFF_NOT_IN_STORE')) {
+      return 'Nhân viên không thuộc cửa hàng này.';
+    }
+    if (_isMissingRpcError(e)) {
+      return 'Hệ thống chưa cập nhật bản DB chỉnh sửa ca (migration 20261213). Vui lòng áp migration trước.';
+    }
+    return 'Không thể lưu điều chỉnh ca. Vui lòng thử lại.';
+  }
+
+  /// Điều chỉnh ca làm việc (cộng/trừ phút, sửa giờ vào/ra, chốt ca hộ, miễn phạt muộn)
+  /// và ghi log minh bạch vào `staff_shift_adjustments` để nhân viên xem được.
+  static Future<({bool ok, String? error})> adjustShift({
+    required String storeId,
+    required String shiftId,
+    required String reason,
+    int deltaMinutes = 0,
+    DateTime? newClockIn,
+    DateTime? newClockOut,
+    bool? waiveLate,
+    bool clearForgot = true,
+    String? actionType,
+    String? actorName,
+  }) async {
+    final db = _db;
+    if (db == null) {
+      return (ok: false, error: 'Chưa kết nối máy chủ.');
+    }
+    final trimmedReason = reason.trim();
+    if (trimmedReason.isEmpty) {
+      return (
+        ok: false,
+        error: 'Vui lòng nhập lý do điều chỉnh để nhân viên đối chiếu.',
+      );
+    }
+    try {
+      final params = <String, dynamic>{
+        'p_store_id': storeId,
+        'p_shift_id': shiftId,
+        'p_reason': trimmedReason,
+        'p_delta_minutes': deltaMinutes,
+        'p_clear_forgot': clearForgot,
+      };
+      if (newClockIn != null) {
+        params['p_new_clock_in'] = newClockIn.toUtc().toIso8601String();
+      }
+      if (newClockOut != null) {
+        params['p_new_clock_out'] = newClockOut.toUtc().toIso8601String();
+      }
+      if (waiveLate != null) {
+        params['p_waive_late'] = waiveLate;
+      }
+      if (actionType != null && actionType.isNotEmpty) {
+        params['p_action_type'] = actionType;
+      }
+      if (actorName != null && actorName.trim().isNotEmpty) {
+        params['p_actor_name'] = actorName.trim();
+      }
+      await db.rpc('adjust_staff_shift_v1', params: params);
+      return (ok: true, error: null);
+    } catch (e, st) {
+      AppLogger.error(
+        'staff_service',
+        'Lỗi điều chỉnh ca $shiftId: $e',
+        e,
+        st,
+      );
+      debugPrint('[StaffService.adjustShift] Error: $e');
+      return (ok: false, error: friendlyShiftError(e));
+    }
+  }
+
+  /// Tạo ca bù thủ công (khi nhân viên đi làm nhưng quên chấm công) và ghi log minh bạch.
+  static Future<({bool ok, String? shiftId, String? error})> createManualShift({
+    required String storeId,
+    required String userId,
+    required DateTime clockIn,
+    required DateTime clockOut,
+    required String reason,
+    String? actorName,
+  }) async {
+    final db = _db;
+    if (db == null) {
+      return (ok: false, shiftId: null, error: 'Chưa kết nối máy chủ.');
+    }
+    final trimmedReason = reason.trim();
+    if (trimmedReason.isEmpty) {
+      return (
+        ok: false,
+        shiftId: null,
+        error: 'Vui lòng nhập lý do tạo ca bù để nhân viên đối chiếu.',
+      );
+    }
+    if (!clockOut.isAfter(clockIn)) {
+      return (
+        ok: false,
+        shiftId: null,
+        error: 'Giờ ra ca phải sau giờ vào ca.',
+      );
+    }
+    try {
+      final res = await db.rpc(
+        'create_manual_shift_v1',
+        params: {
+          'p_store_id': storeId,
+          'p_user_id': userId,
+          'p_clock_in': clockIn.toUtc().toIso8601String(),
+          'p_clock_out': clockOut.toUtc().toIso8601String(),
+          'p_reason': trimmedReason,
+          if (actorName != null && actorName.trim().isNotEmpty)
+            'p_actor_name': actorName.trim(),
+        },
+      );
+      final sid = res is Map ? res['shift_id']?.toString() : null;
+      return (ok: true, shiftId: sid, error: null);
+    } catch (e, st) {
+      AppLogger.error(
+        'staff_service',
+        'Lỗi tạo ca bù cho $userId: $e',
+        e,
+        st,
+      );
+      debugPrint('[StaffService.createManualShift] Error: $e');
+      return (ok: false, shiftId: null, error: friendlyShiftError(e));
+    }
+  }
+
+  /// Lấy danh sách lịch sử điều chỉnh ca làm việc để hiển thị minh bạch cho nhân viên & quản lý.
+  static Future<List<ShiftAdjustmentLog>> getShiftAdjustments({
+    required String storeId,
+    String? shiftId,
+    String? userId,
+    List<String>? shiftIds,
+    int limit = 100,
+  }) async {
+    final db = _db;
+    if (db == null || storeId.isEmpty) return const [];
+    if (shiftIds != null && shiftIds.isEmpty) return const [];
+    try {
+      var query = db
+          .from('staff_shift_adjustments')
+          .select('*')
+          .eq('store_id', storeId);
+      if (shiftId != null && shiftId.isNotEmpty) {
+        query = query.eq('shift_id', shiftId);
+      }
+      if (userId != null && userId.isNotEmpty) {
+        query = query.eq('user_id', userId);
+      }
+      if (shiftIds != null && shiftIds.isNotEmpty) {
+        query = query.inFilter('shift_id', shiftIds);
+      }
+      final rows = await query
+          .order('created_at', ascending: false)
+          .limit(limit);
+      return (rows as List)
+          .whereType<Map>()
+          .map((e) => ShiftAdjustmentLog.fromMap(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (e) {
+      // Nếu DB chưa áp migration bảng staff_shift_adjustments thì trả danh sách rỗng an toàn.
+      debugPrint('[StaffService.getShiftAdjustments] $e');
+      return const [];
+    }
+  }
+
+  static Future<bool> approveOt({
     required String shiftId,
     required String otReason,
     required String approvedBy,
@@ -1423,8 +1671,26 @@ class StaffService {
     String? staffName,
   }) async {
     final db = _db;
-    if (db == null) return;
+    if (db == null) return false;
     try {
+      // Ưu tiên RPC mới để ghi đồng thời vào bảng staff_shift_adjustments minh bạch với nhân viên
+      try {
+        await db.rpc(
+          'approve_shift_ot_v1',
+          params: {
+            'p_store_id': storeId,
+            'p_shift_id': shiftId,
+            'p_reason': otReason.trim().isEmpty
+                ? 'Xác nhận tăng ca (OT)'
+                : otReason.trim(),
+            'p_actor_name': approvedBy,
+          },
+        );
+        return true;
+      } catch (rpcErr) {
+        if (!_isMissingRpcError(rpcErr)) rethrow;
+      }
+
       await db
           .from('staff_shifts')
           .update({
@@ -1434,23 +1700,28 @@ class StaffService {
           })
           .eq('id', shiftId);
 
-      await db.from('app_logs').insert({
-        'store_id': storeId,
-        'device_id': 'POS_APP',
-        'staff_name': approvedBy,
-        'level': 'INFO',
-        'tag': 'STAFF_SHIFT_AUDIT',
-        'message': 'Duyệt Tăng Ca (OT) cho ${staffName ?? "Nhân viên"}',
-        'details':
-            'Lý do OT: $otReason | Người duyệt: $approvedBy | Shift ID: $shiftId',
-        'created_at': DateTime.now().toUtc().toIso8601String(),
-      });
-    } catch (e) {
+      try {
+        await db.from('app_logs').insert({
+          'store_id': storeId,
+          'device_id': 'POS_APP',
+          'staff_name': approvedBy,
+          'level': 'INFO',
+          'tag': 'STAFF_SHIFT_AUDIT',
+          'message': 'Duyệt Tăng Ca (OT) cho ${staffName ?? "Nhân viên"}',
+          'details':
+              'Lý do OT: $otReason | Người duyệt: $approvedBy | Shift ID: $shiftId',
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+      } catch (_) {}
+      return true;
+    } catch (e, st) {
+      AppLogger.error('staff_service', 'Lỗi duyệt OT ca $shiftId: $e', e, st);
       debugPrint('[StaffService.approveOt] Error: $e');
+      return false;
     }
   }
 
-  static Future<void> overrideShift({
+  static Future<bool> overrideShift({
     required String shiftId,
     required String storeId,
     DateTime? newClockOut,
@@ -1459,8 +1730,31 @@ class StaffService {
     String? staffName,
   }) async {
     final db = _db;
-    if (db == null) return;
+    if (db == null) return false;
     try {
+      // Ưu tiên RPC mới để giữ nguyên giờ chấm gốc + ghi log vào staff_shift_adjustments
+      try {
+        await db.rpc(
+          'adjust_staff_shift_v1',
+          params: {
+            'p_store_id': storeId,
+            'p_shift_id': shiftId,
+            'p_reason': overrideReason.trim().isEmpty
+                ? 'Xác nhận điều chỉnh giờ ra ca thực tế'
+                : overrideReason.trim(),
+            'p_delta_minutes': 0,
+            if (newClockOut != null)
+              'p_new_clock_out': newClockOut.toUtc().toIso8601String(),
+            'p_clear_forgot': true,
+            'p_action_type': 'override_forgot',
+            'p_actor_name': approvedBy,
+          },
+        );
+        return true;
+      } catch (rpcErr) {
+        if (!_isMissingRpcError(rpcErr)) rethrow;
+      }
+
       final Map<String, dynamic> updateData = {
         'is_manager_overridden': true,
         'is_forgot_clockout': false,
@@ -1473,19 +1767,29 @@ class StaffService {
 
       await db.from('staff_shifts').update(updateData).eq('id', shiftId);
 
-      await db.from('app_logs').insert({
-        'store_id': storeId,
-        'device_id': 'POS_APP',
-        'staff_name': approvedBy,
-        'level': 'INFO',
-        'tag': 'STAFF_SHIFT_AUDIT',
-        'message': 'Điều chỉnh ca làm cho ${staffName ?? "Nhân viên"}',
-        'details':
-            'Lý do điều chỉnh: $overrideReason | Người duyệt: $approvedBy | Shift ID: $shiftId ${newClockOut != null ? "| ClockOut mới: ${newClockOut.toIso8601String()}" : ""}',
-        'created_at': DateTime.now().toUtc().toIso8601String(),
-      });
-    } catch (e) {
+      try {
+        await db.from('app_logs').insert({
+          'store_id': storeId,
+          'device_id': 'POS_APP',
+          'staff_name': approvedBy,
+          'level': 'INFO',
+          'tag': 'STAFF_SHIFT_AUDIT',
+          'message': 'Điều chỉnh ca làm cho ${staffName ?? "Nhân viên"}',
+          'details':
+              'Lý do điều chỉnh: $overrideReason | Người duyệt: $approvedBy | Shift ID: $shiftId ${newClockOut != null ? "| ClockOut mới: ${newClockOut.toIso8601String()}" : ""}',
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+      } catch (_) {}
+      return true;
+    } catch (e, st) {
+      AppLogger.error(
+        'staff_service',
+        'Lỗi điều chỉnh ca quên chốt $shiftId: $e',
+        e,
+        st,
+      );
       debugPrint('[StaffService.overrideShift] Error: $e');
+      return false;
     }
   }
 
@@ -2321,6 +2625,13 @@ class ShiftRecord {
   final String userName;
   final DateTime clockIn;
   final DateTime? clockOut;
+  final DateTime? originalClockIn;
+  final DateTime? originalClockOut;
+  final int timeAdjustmentMinutes;
+  final bool lateWaived;
+  final DateTime? lastAdjustedAt;
+  final String? lastAdjustedByName;
+  final String? lastAdjustmentReason;
   final String source;
   final String note;
   final String? photoUrl; // ảnh vào ca
@@ -2332,6 +2643,7 @@ class ShiftRecord {
   final String? otReason;
   final String? otApprovedBy;
   final bool isForgotClockout;
+  final DateTime? autoClosedAt;
   final bool isManagerOverridden;
   final String? overrideReason;
   final String? overrideBy;
@@ -2350,13 +2662,62 @@ class ShiftRecord {
     return h > 0 ? '${h}h${m.toString().padLeft(2, '0')}' : '${m}p';
   }
 
+  /// Thời lượng tính lương (phút) = thời lượng thực tế + phút quản lý cộng/trừ.
+  /// Ca đang mở quá 14h (treo quên chốt) trả 0 để không cộng vô hạn.
+  int billableMinutesAt([DateTime? now]) {
+    final end = clockOut ?? (now ?? DateTime.now());
+    final raw = end.difference(clockIn);
+    if (isOpen && raw.inHours >= 14) return 0;
+    final rawMins = raw.isNegative ? 0 : raw.inMinutes;
+    return (rawMins + timeAdjustmentMinutes).clamp(0, 24 * 60);
+  }
+
+  int get billableMinutes => billableMinutesAt();
+
+  Duration get billableDuration => Duration(minutes: billableMinutes);
+
+  String get billableDurationStr {
+    final mins = billableMinutes;
+    final h = mins ~/ 60;
+    final m = mins % 60;
+    return h > 0 ? '${h}h${m.toString().padLeft(2, '0')}' : '${m}p';
+  }
+
+  bool get hasAdjustment =>
+      timeAdjustmentMinutes != 0 ||
+      isManagerOverridden ||
+      originalClockIn != null ||
+      originalClockOut != null ||
+      lateWaived ||
+      (lastAdjustmentReason != null && lastAdjustmentReason!.trim().isNotEmpty);
+
+  String get adjustmentMinutesLabel =>
+      formatMinutesDelta(timeAdjustmentMinutes);
+
+  static String formatMinutesDelta(int deltaMinutes) {
+    if (deltaMinutes == 0) return '0p';
+    final sign = deltaMinutes > 0 ? '+' : '-';
+    final abs = deltaMinutes.abs();
+    final h = abs ~/ 60;
+    final m = abs % 60;
+    if (h > 0 && m > 0) return '$sign${h}h${m.toString().padLeft(2, '0')}p';
+    if (h > 0) return '$sign${h}h';
+    return '$sign${m}p';
+  }
+
   bool get isOpen => clockOut == null;
 
-  /// Phát hiện ca quên chốt (> 14 tiếng và chưa được quản lý xác nhận điều chỉnh)
+  /// Ca bị hệ thống tự động cắt do quá khung ca / quá 14h
+  bool get isAutoClosed => autoClosedAt != null;
+
+  /// Ca đang mở nhưng đã quá hạn (>= 14 tiếng) — không cộng giờ vô hạn
+  bool get isStaleOpen => isOpen && duration.inHours >= 14;
+
+  /// Phát hiện ca quên chốt (>= 14 tiếng, hoặc đã tự cắt, và chưa được quản lý điều chỉnh)
   bool get checkIsForgotClockout {
     if (isManagerOverridden) return false;
-    if (isForgotClockout) return true;
-    return clockOut != null && duration.inHours >= 14;
+    if (isForgotClockout || autoClosedAt != null) return true;
+    return duration.inHours >= 14;
   }
 
   const ShiftRecord({
@@ -2365,6 +2726,13 @@ class ShiftRecord {
     required this.userName,
     required this.clockIn,
     this.clockOut,
+    this.originalClockIn,
+    this.originalClockOut,
+    this.timeAdjustmentMinutes = 0,
+    this.lateWaived = false,
+    this.lastAdjustedAt,
+    this.lastAdjustedByName,
+    this.lastAdjustmentReason,
     required this.source,
     required this.note,
     this.photoUrl,
@@ -2376,6 +2744,7 @@ class ShiftRecord {
     this.otReason,
     this.otApprovedBy,
     this.isForgotClockout = false,
+    this.autoClosedAt,
     this.isManagerOverridden = false,
     this.overrideReason,
     this.overrideBy,
@@ -2383,11 +2752,69 @@ class ShiftRecord {
     this.lateMinutes = 0,
   });
 
+  factory ShiftRecord.fromMap(
+    Map<String, dynamic> r, {
+    required String userName,
+  }) {
+    return ShiftRecord(
+      id: r['id'] as String,
+      userId: r['user_id'] as String? ?? '',
+      userName: userName,
+      clockIn: DateTime.parse(r['clock_in'] as String).toLocal(),
+      clockOut: r['clock_out'] != null
+          ? DateTime.parse(r['clock_out'] as String).toLocal()
+          : null,
+      originalClockIn: r['original_clock_in'] != null
+          ? DateTime.tryParse(r['original_clock_in'].toString())?.toLocal()
+          : null,
+      originalClockOut: r['original_clock_out'] != null
+          ? DateTime.tryParse(r['original_clock_out'].toString())?.toLocal()
+          : null,
+      timeAdjustmentMinutes:
+          (r['time_adjustment_minutes'] as num?)?.toInt() ?? 0,
+      lateWaived: (r['late_waived'] as bool?) ?? false,
+      lastAdjustedAt: r['last_adjusted_at'] != null
+          ? DateTime.tryParse(r['last_adjusted_at'].toString())?.toLocal()
+          : null,
+      lastAdjustedByName: r['last_adjusted_by_name'] as String?,
+      lastAdjustmentReason: r['last_adjustment_reason'] as String?,
+      source: (r['source'] as String?) ?? 'manual',
+      note: (r['note'] as String?) ?? '',
+      photoUrl: r['photo_url'] as String?,
+      address: r['address'] as String?,
+      latitude: (r['latitude'] as num?)?.toDouble(),
+      longitude: (r['longitude'] as num?)?.toDouble(),
+      driveFileId: r['drive_file_id'] as String?,
+      isOtApproved: (r['is_ot_approved'] as bool?) ?? false,
+      otReason: r['ot_reason'] as String?,
+      otApprovedBy: r['ot_approved_by'] as String?,
+      isForgotClockout: (r['is_forgot_clockout'] as bool?) ?? false,
+      autoClosedAt: r['auto_closed_at'] != null
+          ? DateTime.tryParse(r['auto_closed_at'].toString())?.toLocal()
+          : null,
+      isManagerOverridden: (r['is_manager_overridden'] as bool?) ?? false,
+      overrideReason: r['override_reason'] as String?,
+      overrideBy: r['override_by'] as String?,
+      isLate: (r['is_late'] as bool?) ?? false,
+      lateMinutes: (r['late_minutes'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   ShiftRecord copyWith({
+    DateTime? clockIn,
+    DateTime? clockOut,
+    DateTime? originalClockIn,
+    DateTime? originalClockOut,
+    int? timeAdjustmentMinutes,
+    bool? lateWaived,
+    DateTime? lastAdjustedAt,
+    String? lastAdjustedByName,
+    String? lastAdjustmentReason,
     bool? isOtApproved,
     String? otReason,
     String? otApprovedBy,
     bool? isForgotClockout,
+    DateTime? autoClosedAt,
     bool? isManagerOverridden,
     String? overrideReason,
     String? overrideBy,
@@ -2398,8 +2825,16 @@ class ShiftRecord {
       id: id,
       userId: userId,
       userName: userName,
-      clockIn: clockIn,
-      clockOut: clockOut,
+      clockIn: clockIn ?? this.clockIn,
+      clockOut: clockOut ?? this.clockOut,
+      originalClockIn: originalClockIn ?? this.originalClockIn,
+      originalClockOut: originalClockOut ?? this.originalClockOut,
+      timeAdjustmentMinutes:
+          timeAdjustmentMinutes ?? this.timeAdjustmentMinutes,
+      lateWaived: lateWaived ?? this.lateWaived,
+      lastAdjustedAt: lastAdjustedAt ?? this.lastAdjustedAt,
+      lastAdjustedByName: lastAdjustedByName ?? this.lastAdjustedByName,
+      lastAdjustmentReason: lastAdjustmentReason ?? this.lastAdjustmentReason,
       source: source,
       note: note,
       photoUrl: photoUrl,
@@ -2411,12 +2846,102 @@ class ShiftRecord {
       otReason: otReason ?? this.otReason,
       otApprovedBy: otApprovedBy ?? this.otApprovedBy,
       isForgotClockout: isForgotClockout ?? this.isForgotClockout,
+      autoClosedAt: autoClosedAt ?? this.autoClosedAt,
       isManagerOverridden: isManagerOverridden ?? this.isManagerOverridden,
       overrideReason: overrideReason ?? this.overrideReason,
       overrideBy: overrideBy ?? this.overrideBy,
       isLate: isLate ?? this.isLate,
       lateMinutes: lateMinutes ?? this.lateMinutes,
     );
+  }
+}
+
+/// Bản ghi nhật ký điều chỉnh ca làm việc — hiển thị minh bạch cho nhân viên & quản lý.
+class ShiftAdjustmentLog {
+  final String id;
+  final String storeId;
+  final String shiftId;
+  final String userId;
+  final String actionType;
+  final int deltaMinutes;
+  final DateTime? oldClockIn;
+  final DateTime? oldClockOut;
+  final DateTime? newClockIn;
+  final DateTime? newClockOut;
+  final String reason;
+  final String? adjustedBy;
+  final String adjustedByName;
+  final DateTime createdAt;
+
+  const ShiftAdjustmentLog({
+    required this.id,
+    required this.storeId,
+    required this.shiftId,
+    required this.userId,
+    required this.actionType,
+    required this.deltaMinutes,
+    this.oldClockIn,
+    this.oldClockOut,
+    this.newClockIn,
+    this.newClockOut,
+    required this.reason,
+    this.adjustedBy,
+    required this.adjustedByName,
+    required this.createdAt,
+  });
+
+  factory ShiftAdjustmentLog.fromMap(Map<String, dynamic> m) =>
+      ShiftAdjustmentLog(
+        id: m['id']?.toString() ?? '',
+        storeId: m['store_id']?.toString() ?? '',
+        shiftId: m['shift_id']?.toString() ?? '',
+        userId: m['user_id']?.toString() ?? '',
+        actionType: m['action_type']?.toString() ?? 'edit_clock_time',
+        deltaMinutes: (m['delta_minutes'] as num?)?.toInt() ?? 0,
+        oldClockIn: m['old_clock_in'] != null
+            ? DateTime.tryParse(m['old_clock_in'].toString())?.toLocal()
+            : null,
+        oldClockOut: m['old_clock_out'] != null
+            ? DateTime.tryParse(m['old_clock_out'].toString())?.toLocal()
+            : null,
+        newClockIn: m['new_clock_in'] != null
+            ? DateTime.tryParse(m['new_clock_in'].toString())?.toLocal()
+            : null,
+        newClockOut: m['new_clock_out'] != null
+            ? DateTime.tryParse(m['new_clock_out'].toString())?.toLocal()
+            : null,
+        reason: m['reason']?.toString() ?? '',
+        adjustedBy: m['adjusted_by']?.toString(),
+        adjustedByName: m['adjusted_by_name']?.toString() ?? 'Quản lý',
+        createdAt: m['created_at'] != null
+            ? (DateTime.tryParse(m['created_at'].toString())?.toLocal() ??
+                  DateTime.now())
+            : DateTime.now(),
+      );
+
+  String get actionLabel {
+    switch (actionType) {
+      case 'add_remove_minutes':
+        return deltaMinutes >= 0
+            ? 'Cộng ${ShiftRecord.formatMinutesDelta(deltaMinutes)}'
+            : 'Trừ ${ShiftRecord.formatMinutesDelta(deltaMinutes)}';
+      case 'edit_clock_time':
+        return 'Sửa giờ vào/ra ca';
+      case 'close_shift_manual':
+        return 'Chốt ca hộ';
+      case 'override_forgot':
+        return 'Xác nhận ca quên chốt';
+      case 'approve_ot':
+        return 'Duyệt tăng ca (OT)';
+      case 'waive_late':
+        return 'Miễn phạt đi muộn';
+      case 'create_manual_shift':
+        return 'Tạo ca bù';
+      case 'reassign_shift':
+        return 'Gán lại nhân viên';
+      default:
+        return 'Điều chỉnh ca';
+    }
   }
 }
 
@@ -2628,9 +3153,9 @@ class ShiftConfigService {
   }
 
   static const _kDefault = [
-    (n: 'Ca sáng', sh: 6, sm: 0, eh: 14, em: 0, c: '#0EA5E9', o: 0),
-    (n: 'Ca chiều', sh: 14, sm: 0, eh: 22, em: 0, c: '#F59E0B', o: 1),
-    (n: 'Ca tối', sh: 22, sm: 0, eh: 6, em: 0, c: '#8B5CF6', o: 2),
+    (n: 'Ca Sáng', sh: 7, sm: 0, eh: 12, em: 0, c: '#0EA5E9', o: 0),
+    (n: 'Ca Chiều', sh: 12, sm: 0, eh: 17, em: 0, c: '#F59E0B', o: 1),
+    (n: 'Ca Tối', sh: 17, sm: 0, eh: 22, em: 0, c: '#8B5CF6', o: 2),
   ];
 
   /// Lấy danh sách ca — tự seed mặc định nếu chưa có

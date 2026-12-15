@@ -349,14 +349,31 @@ final openShiftCCProvider = FutureProvider.autoDispose<Map<String, dynamic>?>((
 ) async {
   final s = ref.watch(sessionProvider);
   if (s == null || s.userId.isEmpty) return null;
+  final storeId = s.storeId ?? '';
+  if (storeId.isEmpty) return null;
+
+  // Tự động cắt ca treo quá hạn (theo khung ca + 2h hoặc trần 14h) trước khi kiểm tra trạng thái vào ca
+  await StaffService.autoCloseStaleShifts(
+    storeId: storeId,
+    userId: s.userId,
+  );
+
   final res = await Supabase.instance.client
       .from('staff_shifts')
       .select('id,clock_in')
       .eq('user_id', s.userId)
-      .eq('store_id', s.storeId ?? '')
+      .eq('store_id', storeId)
       .isFilter('clock_out', null)
       .order('clock_in', ascending: false)
       .limit(1)
       .maybeSingle();
+
+  // Lớp bảo vệ dự phòng: nếu ca mở vẫn >= 14 tiếng (VD mất mạng khi gọi RPC), không cho giữ phiên vào ca vô hạn
+  if (res != null && res['clock_in'] != null) {
+    final ci = DateTime.tryParse(res['clock_in'].toString())?.toLocal();
+    if (ci != null && DateTime.now().difference(ci).inHours >= 14) {
+      return null;
+    }
+  }
   return res;
 });

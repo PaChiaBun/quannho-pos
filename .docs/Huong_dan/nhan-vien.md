@@ -1,10 +1,11 @@
 ---
 module: staff
 ten: Nhân viên & Phân quyền
-phien_ban: 1.0.5+20
-cap_nhat: 2026-10-26
+phien_ban: 1.0.9+39
+cap_nhat: 2026-12-13
 nguon:
-  - lib/screens/nhan_vien_screen.dart (danh sách, hồ sơ, gán vai trò, xoá, tab Phân quyền, ca làm việc, hành động nhạy cảm)
+  - lib/screens/nhan_vien_screen.dart (danh sách, hồ sơ, gán vai trò, xoá, tab Phân quyền, khung giờ & ca làm việc, hành động nhạy cảm)
+  - lib/screens/shift_schedule_widgets.dart, lib/shared/widgets/fnb_time_picker_sheet.dart, lib/core/utils/shift_schedule_utils.dart (bộ chọn giờ 24h, thanh 24h, mẫu chia ca F&B, xếp nhiều nhân viên)
   - lib/screens/staff_password_dialog.dart, lib/screens/staff_name_dialog.dart, lib/core/repositories/staff_password_repository.dart (Chủ quán đặt lại mật khẩu / đổi tên nhân viên)
   - lib/screens/role_manager_screen.dart (Vai trò & Phân quyền, gợi ý vai trò F&B, chống trùng, khoá owner)
   - lib/core/services/staff_service.dart (kDefaultPerms, kAllActions, deriveActionPermsFromModules, getEffectiveActionPermissions)
@@ -33,7 +34,7 @@ Có nhân viên mới, thêm người làm (phục vụ, thu ngân, bếp…), m
 ## Màn hình gồm những gì
 - **"Nhân Viên"** — "N thành viên • M đang làm ca"; nút **"Quản lý vai trò"**.
 - Tab **"Nhân viên"**: ô **"Tìm theo tên hoặc SĐT..."**, lọc theo vai trò và **"Chưa phân vai trò (n)"**; mỗi người hiện vai trò, SĐT, **"Đang làm ca" / "Chưa vào ca"**.
-- Tab **"Phân quyền"** (chỉ Chủ quán): danh sách vai trò (số module, nút **"Chỉnh"**), **"Ca làm việc"**, **"Hành động nhạy cảm"**.
+- Tab **"Phân quyền"** (chỉ Chủ quán): danh sách vai trò (số module, nút **"Chỉnh"**), **"Hành động nhạy cảm"**, **"Khung giờ & Ca làm việc"**.
 
 ## Các việc thường làm
 
@@ -96,7 +97,7 @@ Bật module nào cho vai trò thì vai trò đó **tự có** các quyền đi 
 |---|---|
 | Bán hàng | Thanh toán, huỷ đơn, giảm giá, sửa giá, xem lịch sử đơn (vai trò **Phục vụ**: không kèm huỷ đơn, sửa giá) |
 | Quản lý bàn | Thêm/sửa bàn & khu vực, thanh toán |
-| Kho hàng / Kho CN | Sửa số lượng tồn, xoá sản phẩm kho |
+| Kho hàng / Kho CN | Sửa số lượng tồn, xoá sản phẩm kho; riêng **Kho CN** kèm sản xuất/hao hụt (và quản lý công thức cho vai Thủ kho), mặc định **ẩn** quyền **Xem giá vốn & Food Cost** và **Duyệt lệch kiểm kê & hoàn tác SX** với nhân viên thường |
 | Thu chi | Xem toàn bộ thu chi |
 | Báo cáo | Xem báo cáo doanh thu |
 | Tính lương | Xem toàn bộ lương, thiết lập lương, chốt lương, ghi nhận đóng góp |
@@ -119,9 +120,10 @@ Bật module nào cho vai trò thì vai trò đó **tự có** các quyền đi 
 - Nhân viên cần **mở lại app** (hoặc đăng nhập lại) để nhận quyền mới.
 
 ### 7. Ca làm việc
-1. Tab Phân quyền → **"Ca làm việc"** ("Nhân viên ca nào thấy việc ca đó") → **"Thêm ca"**.
-2. Chọn nhanh **Ca Sáng 6–14h, Ca Chiều 14–22h, Ca Tối 17–23h, Ca Khuya 22–6h** hoặc nhập **"Tên ca"**, **"Bắt đầu"**, **"Kết thúc"**, **"Màu ca"** → **"✓ Tạo ca"**.
-3. Xếp nhân viên vào ca: trong ca → thêm nhân viên ("Thêm vào <ca>", chọn người chưa có ca). Ca dùng cho việc cần làm theo ca ở module Vận Hành.
+1. Tab Phân quyền → mục **"Khung giờ & Ca làm việc"** (phân quyền thời gian cho nhân viên): thanh thời gian 24 giờ cho biết độ phủ ca trong ngày, ca đang chạy và số nhân viên chưa xếp ca; biểu tượng chấm than bên cạnh giải thích rõ công dụng.
+2. Áp dụng nhanh bằng **"Mẫu chia ca F&B"** (Quán cà phê / Trà sữa 3 ca 07:00–12:00 / 12:00–17:00 / 17:00–22:00, Quán nhỏ 2 ca 8 tiếng, Quán ăn ca gãy Trưa–Tối, hoặc Quán 24/7 xoay vòng) hoặc bấm **"Thêm ca"** để tự thiết lập.
+3. Trong bảng thêm / sửa ca: chọn nhanh mẫu ca có sẵn khung giờ hoặc tự gõ **"Tên ca"**; chạm **"Giờ bắt đầu"** / **"Giờ kết thúc"** để chọn bằng bánh xe 24 giờ, nút bước 15 phút, mốc giờ 1 chạm, nút độ dài nhanh (4h, 5h, 6h, 8h…) hoặc chuyển sang **"Nhập số"**; ca vắt qua 00:00 được gắn nhãn **Qua đêm** → **"Tạo ca làm việc"** / **"Lưu thay đổi"**.
+4. Xếp nhân viên vào ca: trên mỗi thẻ ca bấm **"Xếp NV"** để tích chọn nhiều nhân viên một lúc (chia rõ nhóm Trong ca này, Chưa xếp ca và Đang ở ca khác) → **"Lưu phân ca"**. Ca làm việc giúp lọc đúng checklist theo ca ở module **Vận Hành**; chấm công và tính lương vẫn tính theo giờ bấm Vào ca / Ra ca thực tế ở Chấm công.
 
 ### 8. Mã PIN duyệt nhanh (Chủ quán / Quản lý)
 - **Cài đặt → "Mã PIN duyệt nhanh (6 số)"** → nhập **"Mã PIN mới (6 chữ số)"** và xác nhận → **"Lưu mã PIN 6 số"**.

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/services/staff_service.dart';
 import '../../../core/services/store_auth_service.dart';
 import '../../../core/services/user_auth_service.dart';
+import '../../../screens/shift_adjustment_sheets.dart';
 import '../repository/tinhluong_repository.dart';
 import 'dispute_sheet.dart';
 
@@ -1561,7 +1563,11 @@ class _StaffRealtimeShiftsList extends ConsumerWidget {
                   final shift = earnings.shifts[idx];
                   final calc = TinhLuongRepository.calculateSingleShiftEarnings(
                     shift: shift,
+                    config: earnings.config,
                   );
+                  final shiftLogs =
+                      earnings.adjustmentsByShiftId[shift.id] ??
+                      const <ShiftAdjustmentLog>[];
                   final dateStr = DateFormat(
                     'dd/MM',
                   ).format(shift.clockIn.toLocal());
@@ -1647,6 +1653,13 @@ class _StaffRealtimeShiftsList extends ConsumerWidget {
                                 ),
                               ),
                             ),
+                          ),
+                        ],
+                        if (shiftLogs.isNotEmpty || shift.hasAdjustment) ...[
+                          const SizedBox(height: 8),
+                          ShiftAdjustmentTimeline(
+                            shift: shift,
+                            logs: shiftLogs,
                           ),
                         ],
                       ],

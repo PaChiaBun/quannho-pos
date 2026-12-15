@@ -12,8 +12,8 @@
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <!-- Màn đăng nhập -->
-  <main id="login" class="login-screen" hidden>
+  <!-- Màn đăng nhập (không dùng thẻ main thứ 2 để tránh trùng landmark) -->
+  <div id="login" class="login-screen" role="region" aria-label="Đăng nhập quản trị" hidden>
     <div class="login-topbar">
       <button type="button" id="login-theme-toggle" class="icon-btn" aria-label="Đổi giao diện sáng / tối">
         <svg class="ico ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
@@ -55,7 +55,7 @@
         <span id="login-btn-text">Đăng nhập</span>
       </button>
     </form>
-  </main>
+  </div>
 
   <!-- Khung ứng dụng -->
   <div id="app" class="app-shell" hidden>
@@ -85,6 +85,7 @@
       </div>
 
       <nav class="tabs" role="tablist" aria-label="Các mục quản trị">
+        <div class="nav-group-label">Vận hành</div>
         <button type="button" class="tab" data-tab="overview" role="tab" aria-selected="true" id="tabbtn-overview" aria-controls="tab-overview">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>
           <span class="tab-label">Tổng quan</span>
@@ -92,28 +93,70 @@
         <button type="button" class="tab" data-tab="stores" role="tab" aria-selected="false" id="tabbtn-stores" aria-controls="tab-stores">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10L5.5 4.5h13L20.5 10a2.6 2.6 0 0 1-4.5 1.8 2.6 2.6 0 0 1-4 0 2.6 2.6 0 0 1-4 0A2.6 2.6 0 0 1 3.5 10Z"/><path d="M5.5 12.2V20h13v-7.8M10 20v-4.5h4V20"/></svg>
           <span class="tab-label">Quán</span>
+          <span class="nav-badge" id="nav-badge-stores" hidden></span>
         </button>
         <button type="button" class="tab" data-tab="plans" role="tab" aria-selected="false" id="tabbtn-plans" aria-controls="tab-plans">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg>
           <span class="tab-label">Gói</span>
+          <span class="nav-badge warn" id="nav-badge-plans" hidden></span>
         </button>
         <button type="button" class="tab" data-tab="support" role="tab" aria-selected="false" id="tabbtn-support" aria-controls="tab-support">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/></svg>
           <span class="tab-label">Hỗ trợ</span>
+          <span class="nav-badge bad" id="nav-badge-support" hidden></span>
         </button>
-        <button type="button" class="tab" data-tab="boom" role="tab" aria-selected="false" id="tabbtn-boom" aria-controls="tab-boom">
+
+        <div class="nav-group-label">Trợ lý Boom</div>
+        <button type="button" class="tab tab-secondary" data-tab="boom" role="tab" aria-selected="false" id="tabbtn-boom" aria-controls="tab-boom">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2v-7.5A8 8 0 1 1 21 12Z"/><path d="M8.5 11.5h7M8.5 14.8h4.5"/></svg>
           <span class="tab-label">Boom: Hội thoại</span>
         </button>
-        <button type="button" class="tab" data-tab="knowledge" role="tab" aria-selected="false" id="tabbtn-knowledge" aria-controls="tab-knowledge">
+        <button type="button" class="tab tab-secondary" data-tab="knowledge" role="tab" aria-selected="false" id="tabbtn-knowledge" aria-controls="tab-knowledge">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"/><path d="M4 19h16M8.5 7.5h7M8.5 11h5"/></svg>
           <span class="tab-label">Boom: Đã dạy</span>
+        </button>
+
+        <div class="nav-group-label">Nền tảng</div>
+        <button type="button" class="tab tab-secondary" data-tab="system" role="tab" aria-selected="false" id="tabbtn-system" aria-controls="tab-system">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+          <span class="tab-label">Hệ thống &amp; Audit</span>
+          <span class="nav-badge bad" id="nav-badge-system" hidden></span>
+        </button>
+
+        <!-- Nút mở nhóm mục phụ trên điện thoại (< 600px) giữ thanh đáy đúng 5 nút gọn 1 dòng -->
+        <button type="button" class="tab tab-more-mobile" id="mobile-more-btn" aria-haspopup="dialog" aria-expanded="false">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+          <span class="tab-label">Thêm</span>
         </button>
       </nav>
     </aside>
 
+    <!-- Menu phụ trên điện thoại -->
+    <div id="mobile-more-sheet" class="mobile-sheet" hidden>
+      <div class="mobile-sheet-panel" role="dialog" aria-modal="true" aria-label="Mục quản trị khác">
+        <div class="mobile-sheet-head">
+          <strong>Mục khác</strong>
+          <button type="button" class="btn small" id="mobile-more-close">Đóng</button>
+        </div>
+        <div class="mobile-sheet-list">
+          <button type="button" class="mobile-sheet-item" data-jump-tab="boom">
+            <span>Boom: Hội thoại</span>
+            <span class="muted small">Lịch sử hỏi đáp &amp; chấm điểm</span>
+          </button>
+          <button type="button" class="mobile-sheet-item" data-jump-tab="knowledge">
+            <span>Boom: Đã dạy &amp; Hạn mức</span>
+            <span class="muted small">Hướng dẫn, bộ nhớ câu mẫu, chi phí</span>
+          </button>
+          <button type="button" class="mobile-sheet-item" data-jump-tab="system">
+            <span>Hệ thống &amp; Audit</span>
+            <span class="muted small">Phiên bản app, thông báo, nhật ký kiểm toán</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <main class="main-area">
-      <!-- TAB 1: TỔNG QUAN -->
+      <!-- TAB 1: TỔNG QUAN (3 phân khu gọn) -->
       <section id="tab-overview" class="page ov" role="tabpanel" aria-labelledby="tabbtn-overview" hidden>
         <header class="page-head ov-head">
           <div>
@@ -122,7 +165,7 @@
           </div>
           <div class="head-actions">
             <label class="switch" for="ov-include-test">
-              <input type="checkbox" id="ov-include-test">
+              <input type="checkbox" id="ov-include-test" data-sync-test="1">
               <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
               <span class="switch-label">Tính cả quán thử</span>
             </label>
@@ -132,41 +175,58 @@
           </div>
         </header>
 
+        <div class="subtabs" id="ov-subtabs" role="tablist" aria-label="Phân khu Tổng quan">
+          <button type="button" class="subtab on" data-sub="ops" role="tab" aria-selected="true">Điều hành hôm nay</button>
+          <button type="button" class="subtab" data-sub="growth" role="tab" aria-selected="false">Tăng trưởng &amp; Giữ chân</button>
+          <button type="button" class="subtab" data-sub="health" role="tab" aria-selected="false">Sức khỏe &amp; Phiên bản</button>
+        </div>
+
         <div id="ov-error" hidden></div>
 
-        <section class="ov-todo" aria-labelledby="ov-todo-title">
-          <h3 id="ov-todo-title" class="ov-eyebrow">Việc cần làm hôm nay</h3>
-          <div id="ov-todo" class="ov-todo-list"></div>
-        </section>
+        <!-- Phân khu 1A: Điều hành hôm nay -->
+        <div id="ov-pane-ops" class="ov-pane">
+          <section class="ov-todo" aria-labelledby="ov-todo-title">
+            <h3 id="ov-todo-title" class="ov-eyebrow">Việc cần làm hôm nay</h3>
+            <div id="ov-todo" class="ov-todo-list"></div>
+          </section>
 
-        <section aria-labelledby="ov-money-title">
-          <h3 id="ov-money-title" class="ov-eyebrow">Tiền của công ty</h3>
-          <div class="ov-panel ov-kpis">
-            <div class="ov-kpi" id="ov-m-mrr"></div>
-            <div class="ov-kpi" id="ov-m-cash"></div>
-            <div class="ov-kpi" id="ov-m-lapsed"></div>
-            <div class="ov-kpi" id="ov-m-trial"></div>
-          </div>
-          <div id="ov-m-error"></div>
-        </section>
+          <section aria-labelledby="ov-money-title">
+            <h3 id="ov-money-title" class="ov-eyebrow">Tiền của công ty</h3>
+            <div class="ov-panel ov-kpis">
+              <div class="ov-kpi" id="ov-m-mrr"></div>
+              <div class="ov-kpi" id="ov-m-cash"></div>
+              <div class="ov-kpi" id="ov-m-lapsed"></div>
+              <div class="ov-kpi" id="ov-m-trial"></div>
+            </div>
+            <div id="ov-m-error"></div>
+          </section>
 
-        <section class="ov-panel ov-kpis" aria-label="Chỉ số chính">
-          <div class="ov-kpi" id="ov-k-rev"></div>
-          <div class="ov-kpi" id="ov-k-ord"></div>
-          <div class="ov-kpi" id="ov-k-act"></div>
-          <div class="ov-kpi" id="ov-k-new"></div>
-        </section>
+          <section aria-labelledby="ov-pos-title">
+            <h3 id="ov-pos-title" class="ov-eyebrow">Hoạt động bán hàng qua POS</h3>
+            <div class="ov-panel ov-kpis">
+              <div class="ov-kpi" id="ov-k-rev"></div>
+              <div class="ov-kpi" id="ov-k-ord"></div>
+              <div class="ov-kpi" id="ov-k-act"></div>
+              <div class="ov-kpi" id="ov-k-new"></div>
+            </div>
+          </section>
 
-        <div class="ov-row ov-row-main-side">
           <section class="ov-panel" aria-labelledby="ov-rev-title">
             <div class="ov-panel-head">
               <div>
                 <h3 id="ov-rev-title">Doanh số toàn hệ thống</h3>
-                <p class="muted small" id="ov-rev-sum">Đơn hoàn thành 30 ngày qua, không tính đơn huỷ.</p>
+                <p class="muted small" id="ov-rev-sum">Đơn hoàn thành, không tính đơn huỷ.</p>
               </div>
-              <div class="ov-seg" role="group" aria-label="Chọn số liệu biểu đồ">
-                <button type="button" class="ov-seg-btn on" id="ov-rev-mode-rev" aria-pressed="true">Doanh số</button>
-                <button type="button" class="ov-seg-btn" id="ov-rev-mode-ord" aria-pressed="false">Số đơn</button>
+              <div class="ov-chart-controls">
+                <div class="ov-seg" role="group" aria-label="Khung thời gian">
+                  <button type="button" class="ov-seg-btn" id="ov-rev-days-7" aria-pressed="false">7 ngày</button>
+                  <button type="button" class="ov-seg-btn on" id="ov-rev-days-30" aria-pressed="true">30 ngày</button>
+                </div>
+                <div class="ov-seg" role="group" aria-label="Chọn số liệu biểu đồ">
+                  <button type="button" class="ov-seg-btn on" id="ov-rev-mode-rev" aria-pressed="true">Doanh số</button>
+                  <button type="button" class="ov-seg-btn" id="ov-rev-mode-ord" aria-pressed="false">Số đơn</button>
+                </div>
+                <button type="button" class="btn small" id="ov-rev-cap-toggle" aria-pressed="true" title="Cắt trục khi có ngày đột biến để dễ đọc ngày thường">Cắt đột biến: Bật</button>
               </div>
             </div>
             <div id="ov-rev-meta" class="ov-readout" aria-live="polite"></div>
@@ -177,202 +237,294 @@
             <div class="ov-panel-head">
               <div>
                 <h3 id="ov-top-title">Quán bán nhiều nhất</h3>
-                <p class="muted small">Doanh số 30 ngày qua</p>
+                <p class="muted small">Doanh số 30 ngày qua · bấm tên quán để mở hồ sơ</p>
               </div>
             </div>
             <ol id="ov-top" class="ov-top"></ol>
             <p id="ov-conc" class="small muted ov-conc"></p>
           </section>
+
+          <section class="ov-panel" id="ov-care-panel" aria-labelledby="ov-care-title">
+            <div class="ov-panel-head">
+              <div>
+                <h3 id="ov-care-title">Quán cần gọi sớm</h3>
+                <p class="muted small">Gọi trước khi quán bỏ hẳn. Quán đã về 0 đơn nằm ở khối "Quán đang bỏ dùng" bên dưới.</p>
+              </div>
+            </div>
+            <div id="ov-care-error"></div>
+            <h4 class="ov-eyebrow">Đơn giảm mạnh <span id="ov-care-down-count" class="ov-count"></span></h4>
+            <div id="ov-care-down"></div>
+            <div class="ov-h-block">
+              <h4 class="ov-eyebrow">Quán mới chưa bán <span id="ov-care-new-count" class="ov-count"></span></h4>
+              <div id="ov-care-new"></div>
+            </div>
+          </section>
+
+          <section class="ov-panel" id="ov-drop-panel" aria-labelledby="ov-drop-title">
+            <div class="ov-panel-head">
+              <div>
+                <h3 id="ov-drop-title">Quán đang bỏ dùng <span id="ov-drop-count" class="ov-count"></span></h3>
+                <p class="muted small">Có bán trong 30 ngày qua nhưng 7 ngày nay không có đơn nào — quán bán nhiều xếp trước.</p>
+              </div>
+            </div>
+            <div id="ov-drop"></div>
+          </section>
+
+          <details class="ov-panel ov-fold" id="ov-suggest-card" hidden>
+            <summary class="ov-fold-sum">
+              <span><b>Gợi ý đánh dấu quán thử</b> <span id="ov-suggest-count" class="ov-count"></span></span>
+              <span class="muted small ov-fold-hint">Xem lại</span>
+            </summary>
+            <p class="muted small ov-fold-desc">Quán tên có chữ test / demo / thử, hoặc tên vô nghĩa mà chưa bán đơn nào. Quán thử bị loại khỏi số liệu mặc định. Đã chọn sẵn quán chưa bán đơn nào — xem lại rồi mới bấm.</p>
+            <div id="ov-suggest" class="ov-list"></div>
+            <div class="ov-suggest-actions">
+              <button type="button" class="btn primary" id="ov-suggest-mark">Đánh dấu quán đã chọn</button>
+            </div>
+          </details>
         </div>
 
-        <section class="ov-panel" aria-labelledby="ov-funnel-title">
-          <div class="ov-panel-head">
-            <div>
-              <h3 id="ov-funnel-title">Phễu kích hoạt quán</h3>
-              <p class="muted small">Từ lúc tạo quán đến khi bán hàng đều đặn. Phần trăm tính trên bước liền trước.</p>
+        <!-- Phân khu 1B: Tăng trưởng & Giữ chân -->
+        <div id="ov-pane-growth" class="ov-pane" hidden>
+          <section class="ov-panel" aria-labelledby="ov-funnel-title">
+            <div class="ov-panel-head">
+              <div>
+                <h3 id="ov-funnel-title">Phễu kích hoạt quán</h3>
+                <p class="muted small">Từ lúc tạo quán đến khi bán hàng đều đặn. Phần trăm tính trên bước liền trước.</p>
+              </div>
             </div>
-          </div>
-          <div id="ov-funnel" class="ov-funnel"></div>
-        </section>
+            <div id="ov-funnel" class="ov-funnel"></div>
+          </section>
 
-        <section class="ov-panel" aria-labelledby="ov-coh-title">
-          <div class="ov-panel-head">
-            <div>
-              <h3 id="ov-coh-title">Giữ chân theo lứa quán</h3>
-              <p class="muted small">Mỗi tháng tạo quán đi được bao xa. Mỗi bước chỉ tính quán đã đủ tuổi của bước đó.</p>
+          <section class="ov-panel" aria-labelledby="ov-coh-title">
+            <div class="ov-panel-head">
+              <div>
+                <h3 id="ov-coh-title">Giữ chân theo lứa quán (Heatmap)</h3>
+                <p class="muted small">Màu đậm theo tỷ lệ giữ chân. Mỗi bước chỉ tính quán đã đủ tuổi của bước đó.</p>
+              </div>
+              <div class="coh-legend small muted" aria-hidden="true">
+                <span class="coh-swatch l1"></span><span>&lt;15%</span>
+                <span class="coh-swatch l2"></span><span>15–34%</span>
+                <span class="coh-swatch l3"></span><span>35–59%</span>
+                <span class="coh-swatch l4"></span><span>≥60%</span>
+              </div>
             </div>
-          </div>
-          <div id="ov-cohorts"></div>
-        </section>
+            <div id="ov-cohorts"></div>
+          </section>
 
-        <section class="ov-panel" aria-labelledby="ov-h-title">
-          <div class="ov-panel-head">
-            <div>
-              <h3 id="ov-h-title">Phiên bản và ổn định</h3>
-              <p class="muted small" id="ov-h-cover"></p>
+          <div class="ov-row ov-row-half">
+            <section class="ov-panel" aria-labelledby="ov-new-title">
+              <div class="ov-panel-head">
+                <div>
+                  <h3 id="ov-new-title">Quán mới theo ngày</h3>
+                  <p class="muted small" id="ov-new-sum">60 ngày qua</p>
+                </div>
+              </div>
+              <div id="ov-new-meta" class="ov-readout" aria-live="polite"></div>
+              <div id="ov-new-chart" class="chart ov-chart"></div>
+            </section>
+
+            <section class="ov-panel" aria-labelledby="ov-week-title">
+              <div class="ov-panel-head">
+                <div>
+                  <h3 id="ov-week-title">Quán có đơn theo tuần</h3>
+                  <p class="muted small" id="ov-week-sum">12 tuần qua · tuần đang chạy vẽ nhạt</p>
+                </div>
+              </div>
+              <div id="ov-week-meta" class="ov-readout" aria-live="polite"></div>
+              <div id="ov-week-chart" class="chart ov-chart"></div>
+            </section>
+          </div>
+
+          <section class="ov-panel" aria-labelledby="ov-src-title">
+            <div class="ov-panel-head">
+              <div>
+                <h3 id="ov-src-title">Quán mới biết Quán Nhỏ từ đâu (90 ngày)</h3>
+                <p class="muted small">Phân bổ kênh thu hút quán mới · bấm vào nguồn để lọc ở tab Quán</p>
+              </div>
             </div>
-          </div>
-          <div id="ov-h-meta" class="ov-readout" aria-live="polite"></div>
-          <div id="ov-h-chart" class="chart ov-chart"></div>
-          <div class="ov-h-block">
-            <h4 class="ov-eyebrow">Phiên bản đang chạy, 7 ngày</h4>
-            <div id="ov-h-versions"></div>
-          </div>
-          <div class="ov-h-block">
-            <h4 class="ov-eyebrow">Lỗi app</h4>
-            <p class="muted small" id="ov-h-err-sum"></p>
-            <div id="ov-h-errors"></div>
-          </div>
-          <div class="ov-h-block">
-            <h4 class="ov-eyebrow">Quán mới biết Quán Nhỏ từ đâu, 90 ngày</h4>
             <div id="ov-h-sources"></div>
-          </div>
-        </section>
-
-        <section class="ov-panel" id="ov-care-panel" aria-labelledby="ov-care-title">
-          <div class="ov-panel-head">
-            <div>
-              <h3 id="ov-care-title">Quán cần gọi sớm</h3>
-              <p class="muted small">Gọi trước khi quán bỏ hẳn. Quán đã về 0 đơn nằm ở khối "Quán đang bỏ dùng" bên dưới.</p>
-            </div>
-          </div>
-          <div id="ov-care-error"></div>
-          <h4 class="ov-eyebrow">Đơn giảm mạnh <span id="ov-care-down-count" class="ov-count"></span></h4>
-          <div id="ov-care-down"></div>
-          <div class="ov-h-block">
-            <h4 class="ov-eyebrow">Quán mới chưa bán <span id="ov-care-new-count" class="ov-count"></span></h4>
-            <div id="ov-care-new"></div>
-          </div>
-        </section>
-
-        <section class="ov-panel" id="ov-drop-panel" aria-labelledby="ov-drop-title">
-          <div class="ov-panel-head">
-            <div>
-              <h3 id="ov-drop-title">Quán đang bỏ dùng <span id="ov-drop-count" class="ov-count"></span></h3>
-              <p class="muted small">Có bán trong 30 ngày qua nhưng 7 ngày nay không có đơn nào — nên gọi hỏi thăm. Quán bán nhiều xếp trước.</p>
-            </div>
-          </div>
-          <div id="ov-drop"></div>
-        </section>
-
-        <div class="ov-row ov-row-half">
-          <section class="ov-panel" aria-labelledby="ov-new-title">
-            <div class="ov-panel-head">
-              <div>
-                <h3 id="ov-new-title">Quán mới theo ngày</h3>
-                <p class="muted small" id="ov-new-sum">60 ngày qua</p>
-              </div>
-            </div>
-            <div id="ov-new-meta" class="ov-readout" aria-live="polite"></div>
-            <div id="ov-new-chart" class="chart ov-chart"></div>
-          </section>
-
-          <section class="ov-panel" aria-labelledby="ov-week-title">
-            <div class="ov-panel-head">
-              <div>
-                <h3 id="ov-week-title">Quán có đơn theo tuần</h3>
-                <p class="muted small" id="ov-week-sum">12 tuần qua · tuần đang chạy vẽ nhạt</p>
-              </div>
-            </div>
-            <div id="ov-week-meta" class="ov-readout" aria-live="polite"></div>
-            <div id="ov-week-chart" class="chart ov-chart"></div>
           </section>
         </div>
 
-        <details class="ov-panel ov-fold" id="ov-suggest-card" hidden>
-          <summary class="ov-fold-sum">
-            <span><b>Gợi ý đánh dấu quán thử</b> <span id="ov-suggest-count" class="ov-count"></span></span>
-            <span class="muted small ov-fold-hint">Xem lại</span>
-          </summary>
-          <p class="muted small ov-fold-desc">Quán tên có chữ test / demo / thử, hoặc tên vô nghĩa mà chưa bán đơn nào. Quán thử bị loại khỏi số liệu
-            (bật "Tính cả quán thử" để xem lại). Đã chọn sẵn quán chưa bán đơn nào — xem lại rồi mới bấm.</p>
-          <div id="ov-suggest" class="ov-list"></div>
-          <div class="ov-suggest-actions">
-            <button type="button" class="btn primary" id="ov-suggest-mark">Đánh dấu quán đã chọn</button>
-          </div>
-        </details>
+        <!-- Phân khu 1C: Sức khỏe & Phiên bản -->
+        <div id="ov-pane-health" class="ov-pane" hidden>
+          <section class="ov-panel" aria-labelledby="ov-h-title">
+            <div class="ov-panel-head">
+              <div>
+                <h3 id="ov-h-title">Nhịp mở app (30 ngày)</h3>
+                <p class="muted small" id="ov-h-cover"></p>
+              </div>
+            </div>
+            <div id="ov-h-meta" class="ov-readout" aria-live="polite"></div>
+            <div id="ov-h-chart" class="chart ov-chart"></div>
+          </section>
 
-        <details class="ov-fold ov-notes">
-          <summary class="ov-fold-sum"><span class="muted small">Cách tính các chỉ số</span></summary>
-          <ul class="muted small">
-            <li><strong>Đang dùng tích cực</strong>: có ít nhất 1 đơn hoàn thành trong 7 ngày qua.</li>
-            <li><strong>Ngủ</strong>: đã từng bán nhưng hơn 30 ngày không có đơn mới.</li>
-            <li><strong>Đang bỏ dùng</strong>: có bán trong 30 ngày nhưng 7 ngày nay không có đơn.</li>
-            <li>Số "7 ngày / 30 ngày" tính lùi đúng 7×24 / 30×24 giờ; biểu đồ chia theo ngày lịch giờ Việt Nam, nên cộng 7 cột cuối có thể lệch một chút.</li>
-            <li>Mức tăng / giảm so với kỳ liền trước cùng độ dài.</li>
-            <li><strong>Doanh số qua POS</strong>: tiền các quán bán được, KHÔNG phải tiền của công ty.</li>
-            <li><strong>Doanh thu định kỳ / tháng (MRR)</strong>: mỗi quán Pro còn hạn, không khoá, trả qua đơn thu phí và phần đã trả chưa hết: đơn gần nhất ÷ số tháng của đơn. Không tính quán được tặng và Pro không thời hạn. Tiền ghi tay qua "Đổi gói" không có số tháng nên KHÔNG đoán: vẫn vào "Thực thu", đếm riêng là "ghi tay chưa tính".</li>
-            <li><strong>Quán từng trả phí đã hết hạn</strong>: đã có ít nhất một khoản tiền, nay hết hạn; không tính quán chỉ được tặng và quán đang khoá.</li>
-            <li><strong>Thực thu 30 ngày</strong>: tiền đã ghi nhận, khớp số "thu 30 ngày" ở tab Gói.</li>
-            <li><strong>Dùng thật</strong>: đạt ngưỡng đơn hoàn thành ghi ở thẻ "Quán đang dùng tích cực". "Tích cực" vẫn là có ít nhất 1 đơn trong 7 ngày.</li>
-            <li><strong>Khách</strong>: số chủ quán khác nhau; một chủ nhiều chi nhánh tính 1 khách.</li>
-            <li><strong>Đơn giảm mạnh</strong>: đơn 7 ngày qua còn từ một nửa trở xuống so với 7 ngày trước đó, kỳ trước từ 20 đơn, tuần này vẫn còn đơn.</li>
-            <li><strong>Quán mới chưa bán</strong>: tạo trong 14 ngày, chưa có đơn hoàn thành nào, không khoá.</li>
-            <li><strong>Máy mở app</strong>: máy đã báo nhịp trong ngày. Bản app cũ chưa báo nhịp nên số này thấp hơn thực tế tới khi máy cập nhật; xem dòng "chưa báo nhịp".</li>
-            <li><strong>Bản mới nhất</strong> trong bảng phiên bản: từ bản đã công bố trong app_versions trở lên; nền tảng chưa công bố (web) thì lấy bản cao nhất đang chạy.</li>
-            <li><strong>Lỗi văng</strong>: lỗi không được xử lý trong app, cùng một lỗi tối đa 1 dòng mỗi phút, tổng tối đa 30 dòng mỗi phút trên mỗi máy. Chưa gồm lỗi bất đồng bộ trên web.</li>
-          </ul>
-        </details>
+          <div class="ov-row ov-row-half">
+            <section class="ov-panel" aria-labelledby="ov-ver-title">
+              <div class="ov-panel-head">
+                <div>
+                  <h3 id="ov-ver-title">Phiên bản đang chạy (7 ngày)</h3>
+                  <p class="muted small">So với bản công bố mới nhất trong app_versions</p>
+                </div>
+                <button type="button" class="btn small" id="ov-goto-versions">Quản lý phiên bản ›</button>
+              </div>
+              <div id="ov-h-versions"></div>
+            </section>
+
+            <section class="ov-panel" aria-labelledby="ov-err-title">
+              <div class="ov-panel-head">
+                <div>
+                  <h3 id="ov-err-title">Lỗi app (7 ngày)</h3>
+                  <p class="muted small" id="ov-h-err-sum"></p>
+                </div>
+              </div>
+              <div id="ov-h-errors"></div>
+            </section>
+          </div>
+
+          <details class="ov-fold ov-notes">
+            <summary class="ov-fold-sum"><span class="muted small">Cách tính các chỉ số</span></summary>
+            <ul class="muted small">
+              <li><strong>Đang dùng tích cực</strong>: có ít nhất 1 đơn hoàn thành trong 7 ngày qua.</li>
+              <li><strong>Ngủ</strong>: đã từng bán nhưng hơn 30 ngày không có đơn mới.</li>
+              <li><strong>Đang bỏ dùng</strong>: có bán trong 30 ngày nhưng 7 ngày nay không có đơn.</li>
+              <li>Số "7 ngày / 30 ngày" tính lùi đúng 7×24 / 30×24 giờ; biểu đồ chia theo ngày lịch giờ Việt Nam.</li>
+              <li><strong>Doanh số qua POS</strong>: tiền các quán bán được, KHÔNG phải tiền của công ty.</li>
+              <li><strong>MRR</strong>: chỉ tính từ quán Pro trả qua đơn thu phí còn hạn; không đoán số tháng từ khoản ghi tay.</li>
+              <li><strong>Đơn giảm mạnh</strong>: đơn 7 ngày qua giảm từ 50% trở lên so với 7 ngày trước (kỳ trước ≥ 20 đơn).</li>
+              <li><strong>Lỗi app</strong>: bấm trực tiếp vào một loại lỗi để xem danh sách quán và thiết bị đang gặp lỗi đó.</li>
+            </ul>
+          </details>
+        </div>
       </section>
 
-      <!-- TAB 2: QUÁN -->
+      <!-- TAB 2: QUÁN & CHỦ QUÁN -->
       <section id="tab-stores" class="page" role="tabpanel" aria-labelledby="tabbtn-stores" hidden>
         <header class="page-head">
           <div class="title-with-count">
-            <h2>Danh sách quán</h2>
+            <h2>Quản lý quán</h2>
             <span id="st-total" class="count-pill"></span>
           </div>
           <div class="head-actions">
             <label class="switch" for="st-include-test">
-              <input type="checkbox" id="st-include-test">
+              <input type="checkbox" id="st-include-test" data-sync-test="1">
               <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
               <span class="switch-label">Tính cả quán thử</span>
             </label>
+            <button type="button" class="btn small" id="st-export-csv" title="Xuất danh sách đang hiển thị ra CSV">Xuất CSV</button>
             <button type="button" class="icon-btn" id="st-refresh" aria-label="Làm mới danh sách quán" title="Làm mới">
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5.3M20 4v7h-7"/></svg>
             </button>
           </div>
         </header>
 
-        <div class="toolbar-card">
-          <div class="chips" id="st-filters" role="group" aria-label="Lọc trạng thái quán">
-            <button type="button" class="chip" data-f="all">Tất cả</button>
-            <button type="button" class="chip" data-f="active">Tích cực</button>
-            <button type="button" class="chip" data-f="new7">Mới 7 ngày</button>
-            <button type="button" class="chip" data-f="sleeping">Ngủ</button>
-            <button type="button" class="chip" data-f="never">Chưa bán</button>
-            <button type="button" class="chip" data-f="test">Quán thử</button>
-          </div>
-          <div class="toolbar-inputs">
-            <div class="search-box">
-              <svg class="ico search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
-              <input id="st-search" type="search" placeholder="Tìm tên quán, mã quán hoặc tên chủ…" aria-label="Tìm tên quán, mã quán hoặc tên chủ">
+        <div class="subtabs" id="st-subtabs" role="tablist" aria-label="Chế độ xem Quán">
+          <button type="button" class="subtab on" data-sub="stores" role="tab" aria-selected="true">Danh sách quán</button>
+          <button type="button" class="subtab" data-sub="owners" role="tab" aria-selected="false">Chủ quán &amp; Chuỗi <span id="ow-multi-pill" class="count-pill-sm" hidden></span></button>
+        </div>
+
+        <!-- Phân khu 2A: Danh sách quán -->
+        <div id="st-pane-stores" class="st-pane">
+          <div class="toolbar-card">
+            <div class="chips-scroll">
+              <div class="chips" id="st-filters" role="group" aria-label="Lọc trạng thái hoạt động">
+                <button type="button" class="chip" data-f="all">Tất cả <span class="chip-cnt" data-cnt="all"></span></button>
+                <button type="button" class="chip" data-f="active">Tích cực <span class="chip-cnt" data-cnt="active"></span></button>
+                <button type="button" class="chip" data-f="new7">Mới 7 ngày <span class="chip-cnt" data-cnt="new7"></span></button>
+                <button type="button" class="chip" data-f="sleeping">Ngủ <span class="chip-cnt" data-cnt="sleeping"></span></button>
+                <button type="button" class="chip" data-f="never">Chưa bán <span class="chip-cnt" data-cnt="never"></span></button>
+                <button type="button" class="chip" data-f="test">Quán thử <span class="chip-cnt" data-cnt="test"></span></button>
+              </div>
             </div>
-            <select id="st-sort" class="sort-select" aria-label="Sắp xếp danh sách quán">
-              <option value="default">Mặc định</option>
-              <option value="orders_7d:desc">Đơn 7 ngày: cao → thấp</option>
-              <option value="orders_7d:asc">Đơn 7 ngày: thấp → cao</option>
-              <option value="last_order_at:desc">Đơn gần nhất: mới → cũ</option>
-              <option value="last_order_at:asc">Đơn gần nhất: cũ → mới</option>
-              <option value="created_at:desc">Ngày tạo: mới → cũ</option>
-              <option value="created_at:asc">Ngày tạo: cũ → mới</option>
-              <option value="menu_items:desc">Món menu: nhiều → ít</option>
-              <option value="menu_items:asc">Món menu: ít → nhiều</option>
-            </select>
+            <div class="toolbar-inputs st-toolbar-grid">
+              <div class="search-box">
+                <svg class="ico search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+                <input id="st-search" type="search" placeholder="Tìm tên quán, mã quán, tên chủ hoặc SĐT…" aria-label="Tìm tên quán, mã quán, tên chủ hoặc số điện thoại">
+              </div>
+              <select id="st-plan-filter" class="filter-select" aria-label="Lọc theo gói và tín hiệu">
+                <option value="all">Mọi gói &amp; tín hiệu</option>
+                <option value="pro">Gói Pro</option>
+                <option value="trial_ok">Dùng thử còn hạn</option>
+                <option value="trial_ending">Sắp hết dùng thử</option>
+                <option value="trial_expired">Đã hết dùng thử</option>
+                <option value="pro_due">Pro sắp / hết hạn</option>
+                <option value="locked">Đang khoá</option>
+                <option value="has_errors">Có lỗi app (7N)</option>
+                <option value="follow_up">Cần gọi hôm nay</option>
+              </select>
+              <select id="st-source-filter" class="filter-select" aria-label="Lọc theo nguồn đăng ký">
+                <option value="all">Mọi nguồn</option>
+                <option value="friend">Bạn bè giới thiệu</option>
+                <option value="facebook">Facebook</option>
+                <option value="google">Google</option>
+                <option value="sales">Nhân viên bán hàng</option>
+                <option value="other">Khác</option>
+                <option value="unknown">Chưa rõ nguồn</option>
+              </select>
+              <select id="st-sort" class="sort-select" aria-label="Sắp xếp danh sách quán">
+                <option value="default">Mặc định</option>
+                <option value="revenue_30d:desc">Doanh số 30N: cao → thấp</option>
+                <option value="revenue_7d:desc">Doanh số 7N: cao → thấp</option>
+                <option value="orders_7d:desc">Đơn 7 ngày: cao → thấp</option>
+                <option value="orders_7d:asc">Đơn 7 ngày: thấp → cao</option>
+                <option value="errors_7d:desc">Lỗi app 7N: nhiều → ít</option>
+                <option value="last_order_at:desc">Đơn gần nhất: mới → cũ</option>
+                <option value="last_order_at:asc">Đơn gần nhất: cũ → mới</option>
+                <option value="created_at:desc">Ngày tạo: mới → cũ</option>
+                <option value="created_at:asc">Ngày tạo: cũ → mới</option>
+                <option value="menu_items:desc">Món menu: nhiều → ít</option>
+                <option value="name:asc">Tên quán: A → Z</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="st-owner-filter" class="st-owner-filter" aria-live="polite" hidden></div>
+
+          <!-- Thanh thao tác hàng loạt khi chọn checkbox -->
+          <div id="st-bulk-bar" class="bulk-bar" hidden>
+            <strong id="st-bulk-count">Đã chọn 0 quán</strong>
+            <div class="bulk-actions">
+              <button type="button" class="btn small primary" id="st-bulk-extend">Gia hạn dùng thử…</button>
+              <button type="button" class="btn small" id="st-bulk-mark-test">Đánh dấu quán thử</button>
+              <button type="button" class="btn small" id="st-bulk-unmark-test">Bỏ quán thử</button>
+              <button type="button" class="btn small" id="st-bulk-clear">Bỏ chọn</button>
+            </div>
+          </div>
+
+          <div id="st-list" class="store-container"></div>
+
+          <div class="pager">
+            <button type="button" class="btn" id="st-prev">‹ Trang trước</button>
+            <span id="st-page" class="pager-info"></span>
+            <button type="button" class="btn" id="st-next">Trang sau ›</button>
           </div>
         </div>
 
-        <div id="st-owner-filter" class="st-owner-filter" aria-live="polite" hidden></div>
-        <div id="st-list" class="store-container"></div>
-
-        <div class="pager">
-          <button type="button" class="btn" id="st-prev">‹ Trang trước</button>
-          <span id="st-page" class="pager-info"></span>
-          <button type="button" class="btn" id="st-next">Trang sau ›</button>
+        <!-- Phân khu 2B: Chủ quán & Chuỗi -->
+        <div id="st-pane-owners" class="st-pane" hidden>
+          <div class="toolbar-card">
+            <div class="toolbar-inputs">
+              <div class="search-box">
+                <svg class="ico search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+                <input id="ow-search" type="search" placeholder="Tìm tên chủ quán hoặc số điện thoại…" aria-label="Tìm chủ quán theo tên hoặc SĐT">
+              </div>
+              <label class="switch" for="ow-only-multi">
+                <input type="checkbox" id="ow-only-multi">
+                <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                <span class="switch-label">Chỉ chủ từ 2 quán</span>
+              </label>
+            </div>
+          </div>
+          <div id="ow-list" class="turn-list"></div>
+          <div class="pager">
+            <button type="button" class="btn" id="ow-prev">‹ Trang trước</button>
+            <span id="ow-page" class="pager-info"></span>
+            <button type="button" class="btn" id="ow-next">Trang sau ›</button>
+          </div>
         </div>
       </section>
 
-      <!-- TAB GÓI & HẠN DÙNG THỬ -->
+      <!-- TAB 3: GÓI & HẠN DÙNG THỬ (giữ nguyên phần thu phí đợt A) -->
       <section id="tab-plans" class="page" role="tabpanel" aria-labelledby="tabbtn-plans" hidden>
         <header class="page-head">
           <div class="title-with-count">
@@ -384,7 +536,7 @@
           </div>
           <div class="head-actions">
             <label class="switch" for="pl-include-test">
-              <input type="checkbox" id="pl-include-test">
+              <input type="checkbox" id="pl-include-test" data-sync-test="1">
               <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
               <span class="switch-label">Tính cả quán thử</span>
             </label>
@@ -399,15 +551,17 @@
         <div id="bl-section" class="bl-section"></div>
 
         <div class="toolbar-card">
-          <div class="chips" id="pl-filters" role="group" aria-label="Lọc theo gói">
-            <button type="button" class="chip" data-f="all">Tất cả</button>
-            <button type="button" class="chip" data-f="follow_up">Cần gọi hôm nay</button>
-            <button type="button" class="chip" data-f="trial_ending">Sắp hết thử</button>
-            <button type="button" class="chip" data-f="trial_expired">Hết thử</button>
-            <button type="button" class="chip" data-f="pro">Pro</button>
-            <button type="button" class="chip" data-f="pro_ending">Pro sắp hết</button>
-            <button type="button" class="chip" data-f="pro_expired">Pro hết hạn</button>
-            <button type="button" class="chip" data-f="locked">Đang khoá</button>
+          <div class="chips-scroll">
+            <div class="chips" id="pl-filters" role="group" aria-label="Lọc theo gói">
+              <button type="button" class="chip" data-f="all">Tất cả</button>
+              <button type="button" class="chip" data-f="follow_up">Cần gọi hôm nay</button>
+              <button type="button" class="chip" data-f="trial_ending">Sắp hết thử</button>
+              <button type="button" class="chip" data-f="trial_expired">Hết thử</button>
+              <button type="button" class="chip" data-f="pro">Pro</button>
+              <button type="button" class="chip" data-f="pro_ending">Pro sắp hết</button>
+              <button type="button" class="chip" data-f="pro_expired">Pro hết hạn</button>
+              <button type="button" class="chip" data-f="locked">Đang khoá</button>
+            </div>
           </div>
           <div class="toolbar-inputs">
             <div class="search-box">
@@ -425,24 +579,21 @@
           <button type="button" class="btn" id="pl-next">Trang sau ›</button>
         </div>
 
-        <div class="card">
+        <div class="card compact-card">
           <div class="card-head">
             <div>
               <h3>Câu liên hệ khi quán bị khoá</h3>
               <p class="muted small">Hiện trên màn "Quán đang tạm khoá" ở web / máy tính (iPhone / Android dùng câu cố định). KHÔNG ghi giá hay lời mời chuyển khoản.</p>
             </div>
           </div>
-          <div class="field">
-            <label for="pl-contact">Ví dụ: Gọi / Zalo 0900 000 000 để gia hạn</label>
-            <input id="pl-contact" type="text" maxlength="300" autocomplete="off">
-          </div>
-          <div class="review-actions">
+          <div class="inline-form-row">
+            <input id="pl-contact" type="text" maxlength="300" autocomplete="off" placeholder="Ví dụ: Gọi / Zalo 0900 000 000 để gia hạn" aria-label="Câu liên hệ khi quán bị khoá">
             <button type="button" class="btn primary" id="pl-contact-save">Lưu câu liên hệ</button>
           </div>
         </div>
       </section>
 
-      <!-- TAB HỖ TRỢ CHỦ QUÁN -->
+      <!-- TAB 4: HỖ TRỢ CHỦ QUÁN -->
       <section id="tab-support" class="page" role="tabpanel" aria-labelledby="tabbtn-support" hidden>
         <header class="page-head">
           <div>
@@ -469,11 +620,24 @@
           <div id="sp-accounts"></div>
         </div>
 
-        <div class="toolbar-card" id="sp-filters"></div>
+        <div class="toolbar-card">
+          <div id="sp-filters" class="sp-filters-wrap"></div>
+          <div class="toolbar-inputs">
+            <div class="search-box">
+              <svg class="ico search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+              <input id="sp-ticket-q" type="search" placeholder="Lọc nhanh trong nội dung yêu cầu, tên quán, người gửi…" aria-label="Lọc nhanh danh sách yêu cầu hỗ trợ">
+            </div>
+          </div>
+        </div>
         <div id="sp-list" class="turn-list"></div>
+        <div class="pager">
+          <button type="button" class="btn" id="sp-prev">‹ Trang trước</button>
+          <span id="sp-page" class="pager-info"></span>
+          <button type="button" class="btn" id="sp-next">Trang sau ›</button>
+        </div>
       </section>
 
-      <!-- TAB 3: BOOM HỘI THOẠI -->
+      <!-- TAB 5: BOOM HỘI THOẠI -->
       <section id="tab-boom" class="page" role="tabpanel" aria-labelledby="tabbtn-boom" hidden>
         <header class="page-head">
           <div class="title-with-count">
@@ -489,6 +653,7 @@
               <option value="30">30 ngày qua</option>
               <option value="90">90 ngày qua</option>
             </select>
+            <button type="button" class="btn small" id="bm-export-csv">Xuất CSV</button>
             <button type="button" class="icon-btn" id="bm-refresh" aria-label="Làm mới hội thoại Boom" title="Làm mới">
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5.3M20 4v7h-7"/></svg>
             </button>
@@ -496,19 +661,20 @@
         </header>
 
         <div id="bm-stats" class="bm-stats-grid"></div>
-
         <div id="bm-store-filter" class="active-filter-banner" hidden></div>
 
         <div class="toolbar-card">
-          <div class="chips" id="bm-filters" role="group" aria-label="Lọc hội thoại Boom">
-            <button type="button" class="chip" data-f="all">Tất cả</button>
-            <button type="button" class="chip" data-f="unreviewed">Chưa chấm</button>
-            <button type="button" class="chip" data-f="down">Bị 👎</button>
-            <button type="button" class="chip" data-f="refused">Từ chối</button>
-            <button type="button" class="chip" data-f="unanswered">Chưa trả lời được</button>
-            <button type="button" class="chip" data-f="error">Lỗi</button>
-            <button type="button" class="chip" data-f="wrong">Tôi chấm sai</button>
-            <button type="button" class="chip" data-f="teach">Cần dạy lại</button>
+          <div class="chips-scroll">
+            <div class="chips" id="bm-filters" role="group" aria-label="Lọc hội thoại Boom">
+              <button type="button" class="chip" data-f="all">Tất cả</button>
+              <button type="button" class="chip" data-f="unreviewed">Chưa chấm</button>
+              <button type="button" class="chip" data-f="down">Bị 👎</button>
+              <button type="button" class="chip" data-f="refused">Từ chối</button>
+              <button type="button" class="chip" data-f="unanswered">Chưa trả lời được</button>
+              <button type="button" class="chip" data-f="error">Lỗi</button>
+              <button type="button" class="chip" data-f="wrong">Tôi chấm sai</button>
+              <button type="button" class="chip" data-f="teach">Cần dạy lại</button>
+            </div>
           </div>
           <div class="toolbar-inputs">
             <div class="search-box">
@@ -528,12 +694,12 @@
         </div>
       </section>
 
-      <!-- TAB 4: BOOM ĐÃ DẠY -->
+      <!-- TAB 6: BOOM ĐÃ DẠY & HẠN MỨC -->
       <section id="tab-knowledge" class="page" role="tabpanel" aria-labelledby="tabbtn-knowledge" hidden>
         <header class="page-head">
           <div>
-            <h2>Những gì đã dạy Boom</h2>
-            <p class="muted small page-sub">Nhật ký huấn luyện, kho hướng dẫn ứng dụng, bộ nhớ câu trả lời mẫu và lời dặn hệ thống.</p>
+            <h2>Boom — Đã dạy &amp; Hạn mức</h2>
+            <p class="muted small page-sub">Quản lý bộ nhớ câu mẫu, nhật ký dạy Boom, kho hướng dẫn ứng dụng và theo dõi hạn mức chi phí.</p>
           </div>
           <div class="head-actions">
             <button type="button" class="icon-btn" id="kn-refresh" aria-label="Làm mới dữ liệu đã dạy" title="Làm mới">
@@ -544,20 +710,41 @@
 
         <div id="kn-error" hidden></div>
 
+        <!-- Hạn mức chi phí & Bộ nhớ quán -->
+        <section class="ov-panel" aria-labelledby="kn-quota-title">
+          <div class="ov-panel-head">
+            <div>
+              <h3 id="kn-quota-title">Hạn mức chi phí &amp; Bộ nhớ quán</h3>
+              <p class="muted small" id="kn-quota-sub">Chi phí OpenAI hôm nay / tháng này và các quán dùng Boom nhiều nhất</p>
+            </div>
+          </div>
+          <div id="kn-quota-kpis" class="bm-stats-grid"></div>
+          <div id="kn-quota-table" class="ov-h-block"></div>
+        </section>
+
         <div class="kn-grid">
           <div class="card">
             <div class="card-head">
-              <h3>Nhật ký dạy Boom</h3>
-              <span class="badge">Dòng thời gian</span>
+              <div>
+                <h3>Nhật ký dạy Boom</h3>
+                <p class="muted small">Ghi nhận mỗi đợt cập nhật bản Boom production</p>
+              </div>
+              <button type="button" class="btn small primary" id="kn-add-changelog">+ Thêm nhật ký</button>
             </div>
             <div id="kn-changelog" class="timeline"></div>
           </div>
 
           <div class="card">
             <div class="card-head">
-              <h3>Bộ hướng dẫn app đã đăng</h3>
+              <div>
+                <h3>Bộ hướng dẫn app đã đăng</h3>
+              </div>
             </div>
             <div id="kn-packs"></div>
+            <div class="search-box kn-chunk-search">
+              <svg class="ico search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+              <input id="kn-chunk-q" type="search" placeholder="Tìm nhanh trong các đoạn hướng dẫn…" aria-label="Tìm đoạn hướng dẫn">
+            </div>
             <div id="kn-modules" class="modules"></div>
           </div>
         </div>
@@ -565,16 +752,21 @@
         <div class="kn-grid">
           <div class="card">
             <div class="card-head">
-              <h3>Bộ nhớ câu trả lời đã duyệt</h3>
-              <span class="badge">0 token khi khớp</span>
+              <div>
+                <h3>Bộ nhớ câu trả lời đã duyệt</h3>
+                <p class="muted small">0 token khi khớp · biến <code>{goi}</code> tự thay bằng danh xưng của người hỏi</p>
+              </div>
+              <button type="button" class="btn small primary" id="kn-add-cache">+ Thêm câu mẫu</button>
             </div>
-            <div id="kn-cache"></div>
+            <div id="kn-cache" class="turn-list"></div>
           </div>
 
           <div class="card">
             <div class="card-head">
-              <h3>Năng lực đọc số (chỉ đọc, theo quyền)</h3>
-              <span class="badge good">An toàn · Read-only</span>
+              <div>
+                <h3>Năng lực đọc số (chỉ đọc, theo quyền)</h3>
+              </div>
+              <span class="badge good">Read-only</span>
             </div>
             <div id="kn-caps"></div>
           </div>
@@ -589,6 +781,104 @@
           </div>
           <div id="kn-prompt">
             <button type="button" class="btn primary" id="kn-load-prompt">Xem nguyên văn lời dặn</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 7: HỆ THỐNG & AUDIT -->
+      <section id="tab-system" class="page" role="tabpanel" aria-labelledby="tabbtn-system" hidden>
+        <header class="page-head">
+          <div>
+            <h2>Hệ thống &amp; Kiểm toán</h2>
+            <p class="muted small page-sub">Quản lý phiên bản phát hành app, thông báo nền tảng, nhật ký kiểm toán tổng hợp và bảo mật quản trị.</p>
+          </div>
+          <div class="head-actions">
+            <button type="button" class="icon-btn" id="sys-refresh" aria-label="Làm mới trang hệ thống" title="Làm mới">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5.3M20 4v7h-7"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="subtabs" id="sys-subtabs" role="tablist" aria-label="Phân khu Hệ thống">
+          <button type="button" class="subtab on" data-sub="versions" role="tab" aria-selected="true">Phiên bản app</button>
+          <button type="button" class="subtab" data-sub="announcements" role="tab" aria-selected="false">Thông báo nền tảng</button>
+          <button type="button" class="subtab" data-sub="audit" role="tab" aria-selected="false">Nhật ký kiểm toán</button>
+          <button type="button" class="subtab" data-sub="security" role="tab" aria-selected="false">Đội ngũ &amp; Bảo mật</button>
+        </div>
+
+        <div id="sys-error" hidden></div>
+
+        <!-- 7A: Phiên bản app -->
+        <div id="sys-pane-versions" class="sys-pane">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Bảng phiên bản phát hành (app_versions)</h3>
+                <p class="muted small">Nguồn sự thật duy nhất để app Android, iOS, Windows, macOS kiểm tra bản cập nhật.</p>
+              </div>
+              <button type="button" class="btn small primary" id="sys-add-version">+ Thêm phiên bản</button>
+            </div>
+            <div id="sys-versions-list"></div>
+          </div>
+        </div>
+
+        <!-- 7B: Thông báo nền tảng -->
+        <div id="sys-pane-announcements" class="sys-pane" hidden>
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Thông báo toàn hệ thống</h3>
+                <p class="muted small">Soạn và bật/tắt thông báo bảo trì, ra mắt tính năng hoặc nhắc hạn dùng thử theo nền tảng.</p>
+              </div>
+              <button type="button" class="btn small primary" id="sys-add-ann">+ Tạo thông báo</button>
+            </div>
+            <div id="sys-ann-list" class="turn-list"></div>
+          </div>
+        </div>
+
+        <!-- 7C: Nhật ký kiểm toán tổng hợp -->
+        <div id="sys-pane-audit" class="sys-pane" hidden>
+          <div class="toolbar-card">
+            <div class="chips" id="sys-audit-filters" role="group" aria-label="Lọc loại nhật ký kiểm toán">
+              <button type="button" class="chip on" data-f="all" aria-pressed="true">Tất cả</button>
+              <button type="button" class="chip" data-f="store" aria-pressed="false">Thao tác quán</button>
+              <button type="button" class="chip" data-f="support" aria-pressed="false">Hỗ trợ tài khoản</button>
+              <button type="button" class="chip" data-f="platform" aria-pressed="false">Cấu hình nền tảng</button>
+            </div>
+          </div>
+          <div class="card">
+            <div id="sys-audit-list"></div>
+          </div>
+          <div class="pager">
+            <button type="button" class="btn" id="sys-audit-prev">‹ Trang trước</button>
+            <span id="sys-audit-page" class="pager-info"></span>
+            <button type="button" class="btn" id="sys-audit-next">Trang sau ›</button>
+          </div>
+        </div>
+
+        <!-- 7D: Đội ngũ & Bảo mật -->
+        <div id="sys-pane-security" class="sys-pane" hidden>
+          <div class="kn-grid">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3>Tài khoản quản trị nền tảng</h3>
+                  <p class="muted small">Danh sách tài khoản `platform_admin_accounts` (chỉ đọc; tạo mới qua máy chủ).</p>
+                </div>
+                <button type="button" class="btn small primary" id="sys-change-pw">Đổi mật khẩu của tôi</button>
+              </div>
+              <div id="sys-admins-list" class="prof-rows"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3>Cảnh báo QR gọi món bị khoá spam</h3>
+                  <p class="muted small">Các quán có kênh QR bị tự khoá (`locked_at`) do vượt ngưỡng chống phá.</p>
+                </div>
+              </div>
+              <div id="sys-qr-locked" class="prof-rows"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -623,7 +913,7 @@
     </div>
   </div>
 
-  <!-- Hộp thoại nhập liệu (gia hạn, đổi gói, khoá quán) -->
+  <!-- Hộp thoại nhập liệu -->
   <div id="form-modal" class="modal-backdrop" hidden>
     <form id="form-card" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="form-title" novalidate>
       <h3 id="form-title">Thao tác</h3>
@@ -639,6 +929,13 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script src="config.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/overview.js"></script>
+  <script src="js/stores.js"></script>
+  <script src="js/plans_support.js"></script>
+  <script src="js/boom.js"></script>
+  <script src="js/system.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

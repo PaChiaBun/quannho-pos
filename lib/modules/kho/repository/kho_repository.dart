@@ -156,17 +156,35 @@ class KhoRepository {
       'note':         supplierName != null
           ? '$supplierName${note != null ? ' — $note' : ''}'
           : note,
+      if (unitCost > 0) 'unit_cost_snapshot': unitCost,
       'created_at':   now,
     });
+
+    // Tính giá vốn bình quân (WAC) trước khi cộng tồn
+    double newAvgCost = unitCost;
+    if (unitCost > 0) {
+      try {
+        final existing = await _productRepo.getById(productId);
+        if (existing != null && existing.stockQty > 0) {
+          final oldCost = existing.costPrice > 0 ? existing.costPrice : existing.costPriceLatest;
+          if (oldCost > 0) {
+            newAvgCost = ((existing.stockQty * oldCost) + (quantity * unitCost)) /
+                (existing.stockQty + quantity);
+          }
+        }
+      } catch (_) {}
+    }
 
     // 2. Cập nhật stock_qty trên products
     await _productRepo.updateStockQty(productId, quantity);
 
-    // Cập nhật cost_price_latest — ‼️ bắt buộc để COGS tính đúng
-    if (unitCost > 0) {
+    // Cập nhật cost_price (WAC) + cost_price_latest + NCC gần nhất
+    if (unitCost > 0 || supplierId != null) {
       try {
         await _sb.from('products').update({
-          'cost_price_latest': unitCost,
+          if (unitCost > 0) 'cost_price': double.parse(newAvgCost.toStringAsFixed(2)),
+          if (unitCost > 0) 'cost_price_latest': unitCost,
+          if (supplierId != null) 'preferred_supplier_id': supplierId,
         }).eq('id', productId);
       } catch (e) {
         debugPrint('[Kho] ⚠️ cost_price_latest update failed for $productId: $e');
@@ -504,6 +522,9 @@ class KhoRepository {
     // 2. Tạo purchase_items + stock_movements + cập nhật stock
     for (final line in lines) {
       // purchase_item
+      final expiryIso = line.expiryDate != null
+          ? DateFormat('yyyy-MM-dd').format(line.expiryDate!)
+          : null;
       await _sb.from('purchase_items').insert({
         'id':           _uuid.v4(),
         'po_id':        poId,
@@ -512,6 +533,7 @@ class KhoRepository {
         'quantity':     line.quantity,
         'unit_cost':    line.unitCost,
         'subtotal':     line.quantity * line.unitCost,
+        if (expiryIso != null) 'expiry_date': expiryIso,
       });
 
       // stock_movement (APPEND-ONLY) — delta là numeric(12,3)
@@ -521,7 +543,10 @@ class KhoRepository {
         'product_id': line.productId,
         'delta':      double.parse(line.quantity.toStringAsFixed(3)),
         'reason':     'purchase',
+        'reference_id': poId,
         'note':       'Phiếu $poNumber',
+        if (line.unitCost > 0) 'unit_cost_snapshot': line.unitCost,
+        if (expiryIso != null) 'expiry_date': expiryIso,
         'created_at': importAt,
       });
 
@@ -531,7 +556,7 @@ class KhoRepository {
       if (product != null) {
         final oldQty = product.stockQty;
         final oldCost = product.costPrice > 0 ? product.costPrice : product.costPriceLatest;
-        if (oldQty > 0) {
+        if (oldQty > 0 && oldCost > 0) {
           newCost = ((oldQty * oldCost) + (line.quantity * line.unitCost)) / (oldQty + line.quantity);
         }
       }
@@ -539,18 +564,20 @@ class KhoRepository {
       // Cập nhật stock_qty
       await _productRepo.updateStockQty(line.productId, line.quantity);
 
-      // Cập nhật cost_price (bình quân mới) và cost_price_latest (giá nhập gần nhất)
-      if (line.unitCost > 0) {
+      // Cập nhật cost_price (bình quân mới), cost_price_latest và NCC mặc định
+      if (line.unitCost > 0 || supplierId != null) {
         try {
           await _sb.from('products').update({
-            'cost_price':        double.parse(newCost.toStringAsFixed(2)),
-            'cost_price_latest': line.unitCost,
+            if (line.unitCost > 0) 'cost_price':        double.parse(newCost.toStringAsFixed(2)),
+            if (line.unitCost > 0) 'cost_price_latest': line.unitCost,
+            if (supplierId != null) 'preferred_supplier_id': supplierId,
           }).eq('id', line.productId);
         } catch (e) {
           debugPrint('[Kho] ⚠️ cost_price update failed for ${line.productId}: $e');
         }
       }
     }
+    CoreProductRepository.notifyDataChanged(storeId);
 
     // 3. Finance record (1 phiếu cho cả PO) — silent fail nếu Finance module tắt
     try {
@@ -810,6 +837,9 @@ class StockItem {
   final String? imageUrl;
   final double stockQty;
   final double minStock;
+  final double parStock;
+  final String? preferredSupplierId;
+  final double? shelfLifeHours;
   final double costPrice;
   final double costPriceLatest;
   final double sellPrice;
@@ -831,6 +861,9 @@ class StockItem {
     this.imageUrl,
     required this.stockQty,
     required this.minStock,
+    this.parStock = 0,
+    this.preferredSupplierId,
+    this.shelfLifeHours,
     required this.costPrice,
     this.costPriceLatest = 0,
     required this.sellPrice,
@@ -853,6 +886,9 @@ class StockItem {
         imageUrl:         p.imageUrl,
         stockQty:         p.stockQty,
         minStock:         p.minStock,
+        parStock:         p.parStock,
+        preferredSupplierId: p.preferredSupplierId,
+        shelfLifeHours:   p.shelfLifeHours,
         costPrice:        p.costPrice,
         costPriceLatest:  p.costPriceLatest,
         sellPrice:        p.sellPrice,
@@ -973,6 +1009,7 @@ class PurchaseOrderLine {
   final String unit;
   final double quantity;
   final double unitCost;
+  final DateTime? expiryDate;
 
   const PurchaseOrderLine({
     required this.productId,
@@ -980,6 +1017,7 @@ class PurchaseOrderLine {
     required this.unit,
     required this.quantity,
     required this.unitCost,
+    this.expiryDate,
   });
 
   double get subtotal => quantity * unitCost;
@@ -1036,6 +1074,7 @@ class PurchaseItemModel {
   final double quantity;
   final double unitCost;
   final double subtotal;
+  final String? expiryDate;
 
   const PurchaseItemModel({
     required this.id,
@@ -1044,6 +1083,7 @@ class PurchaseItemModel {
     required this.quantity,
     required this.unitCost,
     required this.subtotal,
+    this.expiryDate,
   });
 
   factory PurchaseItemModel.fromMap(Map<String, dynamic> m) =>
@@ -1054,6 +1094,7 @@ class PurchaseItemModel {
         quantity:    (m['quantity'] as num?)?.toDouble() ?? 0,
         unitCost:    (m['unit_cost'] as num?)?.toDouble() ?? 0,
         subtotal:    (m['subtotal'] as num?)?.toDouble() ?? 0,
+        expiryDate:  m['expiry_date'] as String?,
       );
 }
 

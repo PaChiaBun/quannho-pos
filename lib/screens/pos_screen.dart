@@ -37,6 +37,8 @@ import '../core/utils/server_time.dart';
 import 'report_screen.dart' show reportBillsDayProvider;
 import 'role_manager_screen.dart' show storeRolesProvider;
 import '../modules/kho/providers/kho_providers.dart' show recipeProductIdsProvider;
+import '../modules/kho_chuyen_nghiep/providers/kho_chuyen_nghiep_providers.dart'
+    show recipeLowStockMapProvider;
 import '../modules/kho_chuyen_nghiep/repository/recipe_product_ids.dart' show locksOnOwnStock;
 
 // Màu local
@@ -1820,6 +1822,10 @@ class _ProductCard extends ConsumerWidget {
         !isOutOfStock &&
         tracked &&
         product.stockQty <= product.minStock;
+    // Cảnh báo 86'd mềm theo tồn nguyên liệu công thức (không bao giờ khoá bán hàng).
+    final recipeLowServings = !isLocked && !isLowStock
+        ? ref.watch(recipeLowStockMapProvider)[product.id]
+        : null;
 
     // Determine visual style based on category
     final cat = product.category ?? '';
@@ -2021,6 +2027,14 @@ class _ProductCard extends ConsumerWidget {
                                       '${product.stockQty.toInt()}',
                                       const Color(0xFFE65100),
                                       const Color(0xFFFFF3E0),
+                                    )
+                                  else if (recipeLowServings != null)
+                                    _StockBadge(
+                                      recipeLowServings < 1
+                                          ? 'Thiếu NL'
+                                          : '~${recipeLowServings.floor()}',
+                                      const Color(0xFFB45309),
+                                      const Color(0xFFFEF3C7),
                                     ),
                                 ],
                               ),
@@ -2135,6 +2149,14 @@ class _ProductCard extends ConsumerWidget {
                                       '${product.stockQty.toInt()}',
                                       const Color(0xFFE65100),
                                       const Color(0xFFFFF3E0),
+                                    )
+                                  else if (recipeLowServings != null)
+                                    _StockBadge(
+                                      recipeLowServings < 1
+                                          ? 'Thiếu NL'
+                                          : '~${recipeLowServings.floor()}',
+                                      const Color(0xFFB45309),
+                                      const Color(0xFFFEF3C7),
                                     ),
                                 ],
                               ),

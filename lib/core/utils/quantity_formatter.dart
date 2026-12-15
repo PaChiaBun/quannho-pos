@@ -92,6 +92,8 @@ String reasonLabel(String reason) {
       return 'Sản xuất';
     case 'production_output':
       return 'Nhập thành phẩm';
+    case 'production_reverse':
+      return 'Hoàn tác SX';
     case 'return':
       return 'Hoàn trả';
     case 'waste':
@@ -225,8 +227,42 @@ double convertFnbUnit(
 
 /// Giá vốn chọn để tính công thức: ưu tiên giá nhập gần nhất (>0), không có thì giá vốn nhập tay.
 /// Cả hai đều tính theo ĐƠN VỊ KHO của sản phẩm.
-double effectiveUnitCost(num costLatest, num costPrice) =>
-    costLatest > 0 ? costLatest.toDouble() : costPrice.toDouble();
+double effectiveUnitCost(num costLatest, num costPrice, {String method = 'latest'}) {
+  if (method == 'wac') {
+    return costPrice > 0 ? costPrice.toDouble() : costLatest.toDouble();
+  }
+  return costLatest > 0 ? costLatest.toDouble() : costPrice.toDouble();
+}
+
+/// Tách số lượng theo đơn vị kho thành (phần nguyên đơn vị kho, phần lẻ đơn vị quy cách).
+/// VD: 2.35 hộp (1 hộp = 1000 ml) → (whole: 2, sub: 350).
+({int whole, double sub}) splitStockUnits(double qty, double conversionRate) {
+  if (conversionRate <= 0 || qty.isNaN || qty.isInfinite) {
+    return (whole: qty.truncate(), sub: 0);
+  }
+  final sign = qty < 0 ? -1 : 1;
+  final absQty = qty.abs();
+  var whole = absQty.floor();
+  var sub = double.parse(((absQty - whole) * conversionRate).toStringAsFixed(1));
+  if (sub >= conversionRate) {
+    whole += 1;
+    sub = 0;
+  }
+  return (whole: whole * sign, sub: sub);
+}
+
+/// Gộp 2 ô nhập (nguyên đơn vị kho + lẻ đơn vị quy cách) về số lượng đơn vị kho.
+/// VD: 2 hộp + 350 ml (1 hộp = 1000 ml) → 2.35 hộp.
+double combineStockUnits(double whole, double sub, double conversionRate) {
+  if (conversionRate <= 0) return whole;
+  return double.parse((whole + (sub / conversionRate)).toStringAsFixed(4));
+}
+
+/// Tính % biến động giá nhập mới so với giá cũ (null nếu chưa có giá cũ).
+double? purchasePriceChangePct(double oldCost, double newCost) {
+  if (oldCost <= 0 || newCost <= 0) return null;
+  return ((newCost - oldCost) / oldCost) * 100.0;
+}
 
 /// Giá vốn của 1 ĐƠN VỊ CÔNG THỨC, từ giá vốn theo đơn vị kho.
 /// Dùng đúng hàm quy đổi như trừ kho nên số lượng và giá vốn luôn khớp nhau.

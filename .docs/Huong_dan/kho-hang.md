@@ -1,8 +1,8 @@
 ---
 module: kho
 ten: Kho hàng
-phien_ban: 1.0.5+20
-cap_nhat: 2026-11-01
+phien_ban: 1.0.9+39
+cap_nhat: 2026-12-13
 nguon:
   - lib/screens/inventory_screen.dart (danh sách, form món, topping, điều chỉnh, lịch sử)
   - lib/modules/kho/screens/receive_stock_sheet.dart, phieu_nhap_hang_screen.dart, po_detail_screen.dart, supplier_list_screen.dart, supplier_form_screen.dart
@@ -48,14 +48,14 @@ Thêm món sao, thêm món mới, tạo món bấm ở đâu, nhập menu vào a
 2. Điền:
    - **"Tên sản phẩm *"**.
    - **"Giá bán (đ) *"** (nguyên liệu thì không bắt buộc), **"Giá vốn (đ)"**: nhập giá vốn của món ở ô này; món đã có thì nhập ở "Sửa thông tin món".
-   - **"Tồn tối thiểu (cảnh báo)"** — để 0 nếu không cần theo dõi tồn.
+   - **"Tồn tối thiểu (cảnh báo)"** — để 0 nếu không cần theo dõi tồn. Riêng danh mục **Nguyên liệu** và **Bán thành phẩm** có thêm ô **"Tồn mục tiêu (Par)"** (gợi ý số lượng đặt hàng ở Kho Chuyên Nghiệp) và **"Hạn dùng mặc định (giờ)"**.
    - **"Bộ phận chế biến"**: **Bếp Nóng**, **Bếp Bar** hoặc **Thu Ngân** — quyết định phiếu in ra trạm nào (không phụ thuộc danh mục). Món thêm nhanh từ màn Bán hàng (nút dấu +) mặc định Bếp Nóng — đồ uống nhớ sửa lại thành Bếp Bar.
-   - **"Danh mục"**: Đồ ăn, Đồ uống, Tráng miệng, Combo, **Nguyên liệu**, hoặc **"Thêm"** danh mục riêng.
+   - **"Danh mục"**: Đồ ăn, Đồ uống, Tráng miệng, Combo, **Nguyên liệu**, **Bán thành phẩm**, hoặc **"Thêm"** danh mục riêng.
    - **"Đơn vị"**: phần, ly, tô, cái, hộp, lon, chai, gói, kg, g, ml, lít.
    - **"Ảnh sản phẩm"** (ảnh món): **"Thư viện"**, **"Camera"** hoặc **"Tìm ảnh từ Cook.ai.vn"**.
 3. Bấm **"Thêm sản phẩm"**.
 
-> Chọn danh mục **"Nguyên liệu"** thì món nằm ở tab Nguyên liệu (khi đã bật phiếu nhập nâng cao) và **không hiện** ở màn Bán hàng (trừ khi có giá bán). Danh mục khác nằm ở tab Hàng hoá & Menu.
+> Chọn danh mục **"Nguyên liệu"** hoặc **"Bán thành phẩm"** thì mặt hàng nằm ở tab Nguyên liệu (khi đã bật phiếu nhập nâng cao) và tab Nguyên liệu của Kho Chuyên Nghiệp, **không hiện** ở màn Bán hàng. Danh mục khác nằm ở tab Hàng hoá & Menu.
 
 ### 1a. Đổi giá món, sửa giá bán
 Ly này, món này giờ bán giá khác thì sửa ở đây.
@@ -112,7 +112,7 @@ Hết món / hết nguyên liệu tạm thời (vd hết trân châu thì tắt 
 
 ### 7. Phiếu nhập hàng (nhiều món, có nhà cung cấp)
 1. Bật phiếu nhập nâng cao (nút trên đầu trang) → tab **"Phiếu nhập"** → **"Tạo phiếu"**.
-2. Màn **"Phiếu nhập hàng"**: **"Thêm sản phẩm"** (tìm món, thấy tồn hiện tại), nhập **"Số lượng"**, **"Đơn giá nhập"** (có gợi ý giá lần trước), xem **"= Thành tiền"**; chọn nhà cung cấp, **"Trả bằng: Tiền mặt / Chuyển khoản"**, **"Ngày nhập hàng"**, ghi chú, ảnh hoá đơn.
+2. Màn **"Phiếu nhập hàng"**: **"Thêm sản phẩm"** (tìm món, thấy tồn hiện tại), nhập **"Số lượng"**, **"Đơn giá nhập"** (có gợi ý giá lần trước và báo vàng khi giá tăng từ **+10%** trở lên), chọn **"+ Hạn sử dụng (tuỳ chọn)"** cho từng dòng để theo dõi hạn dùng ở Kho Chuyên Nghiệp, xem **"= Thành tiền"**; chọn nhà cung cấp, **"Trả bằng: Tiền mặt / Chuyển khoản"**, **"Ngày nhập hàng"**, ghi chú, ảnh hoá đơn. Có thể mở phiếu nhập đã điền sẵn số lượng từ gợi ý nhập bổ sung ở Kho Chuyên Nghiệp.
 3. Bấm **"XÁC NHẬN"** → "Nhập hàng thành công — N sản phẩm".
 4. Kết quả: tồn tăng; **giá vốn tính lại theo bình quân**; Thu Chi ghi **một khoản chi** "Nhập hàng <số phiếu> — <NCC>" vào quỹ đã chọn.
 5. Xem lại: tab Phiếu nhập lọc **Tất cả / Hôm nay / Tuần này / Tháng**, theo NCC, hoặc **"Đã huỷ"**. Chạm **"Xem chi tiết"**.

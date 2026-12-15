@@ -1184,7 +1184,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
     final allItems = ref.read(allStockProvider).value ?? [];
     final storeCustomCats = allItems
         .map((i) => (i.category ?? '').trim())
-        .where((c) => c.isNotEmpty && !const ['Đồ ăn', 'Đồ uống', 'Tráng miệng', 'Combo', 'Nguyên liệu', 'Topping', 'Khác'].contains(c))
+        .where((c) => c.isNotEmpty && !const ['Đồ ăn', 'Đồ uống', 'Tráng miệng', 'Combo', 'Nguyên liệu', 'Bán thành phẩm', 'Topping', 'Khác'].contains(c))
         .toSet()
         .toList();
 
@@ -1195,15 +1195,22 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
       builder: (ctx) => _EditProductSheet(
         product: null,
         initialCustomCategories: storeCustomCats,
-        onSaved: (name, price, cost, cat, unit, minStock, {String? imageUrl, bool isTopping = false, String toppingUnit = 'phần', String stationCode = 'bep_nong', double conversionRate = 0, String conversionUnit = ''}) async {
-          final productType = cat == 'Nguyên liệu' ? 'ingredient' : 'finished';
+        onSaved: (name, price, cost, cat, unit, minStock, {String? imageUrl, bool isTopping = false, String toppingUnit = 'phần', String stationCode = 'bep_nong', double conversionRate = 0, String conversionUnit = '', double parStock = 0, int? shelfLifeHours}) async {
+          final productType = cat == 'Nguyên liệu'
+              ? 'ingredient'
+              : cat == 'Bán thành phẩm'
+                  ? 'semi_finished'
+                  : 'finished';
           try {
             await ref.read(productRepositoryProvider).create(
               name: name, sellPrice: price, costPrice: cost,
               category: cat.isEmpty ? null : cat,
               unit: unit.isEmpty ? 'phần' : unit,
               productType: productType,
-              minStock: minStock, isAvailable: true,
+              minStock: minStock,
+              parStock: parStock,
+              shelfLifeHours: shelfLifeHours,
+              isAvailable: true,
               imageUrl: imageUrl,
               isTopping: isTopping,
               toppingUnit: isTopping ? toppingUnit : null,
@@ -1274,7 +1281,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
     final allItems = ref.read(allStockProvider).value ?? [];
     final storeCustomCats = allItems
         .map((i) => (i.category ?? '').trim())
-        .where((c) => c.isNotEmpty && !const ['Đồ ăn', 'Đồ uống', 'Tráng miệng', 'Combo', 'Nguyên liệu', 'Topping', 'Khác'].contains(c))
+        .where((c) => c.isNotEmpty && !const ['Đồ ăn', 'Đồ uống', 'Tráng miệng', 'Combo', 'Nguyên liệu', 'Bán thành phẩm', 'Topping', 'Khác'].contains(c))
         .toSet()
         .toList();
 
@@ -1285,8 +1292,12 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
       builder: (ctx) => _EditProductSheet(
         product: item,
         initialCustomCategories: storeCustomCats,
-        onSaved: (name, price, cost, cat, unit, minStock, {String? imageUrl, bool isTopping = false, String toppingUnit = 'phần', String stationCode = 'bep_nong', double conversionRate = 0, String conversionUnit = ''}) async {
-          final productType = cat == 'Nguyên liệu' ? 'ingredient' : 'finished';
+        onSaved: (name, price, cost, cat, unit, minStock, {String? imageUrl, bool isTopping = false, String toppingUnit = 'phần', String stationCode = 'bep_nong', double conversionRate = 0, String conversionUnit = '', double parStock = 0, int? shelfLifeHours}) async {
+          final productType = cat == 'Nguyên liệu'
+              ? 'ingredient'
+              : cat == 'Bán thành phẩm'
+                  ? 'semi_finished'
+                  : 'finished';
           final sellPriceInt = price.isNaN || price.isInfinite ? 0 : price.truncate();
           final costPriceInt  = cost.isNaN  || cost.isInfinite  ? 0 : cost.truncate();
           final minStockInt   = minStock.isNaN ? 0 : minStock.truncate();
@@ -1297,6 +1308,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
             'category': cat.isEmpty ? null : cat,
             'unit': unit.isEmpty ? 'phần' : unit,
             'min_stock': minStockInt,
+            'par_stock': parStock.isNaN ? 0 : parStock,
+            'shelf_life_hours': (shelfLifeHours != null && shelfLifeHours > 0) ? shelfLifeHours : null,
             'product_type': productType,
             'is_topping': isTopping,
             'topping_unit': isTopping ? toppingUnit : null,
@@ -3819,7 +3832,8 @@ class _EditProductSheet extends StatefulWidget {
     String name, double price, double cost,
     String cat, String unit, double minStock,
     {String? imageUrl, bool isTopping, String toppingUnit, String stationCode,
-     double conversionRate, String conversionUnit}) onSaved;
+     double conversionRate, String conversionUnit,
+     double parStock, int? shelfLifeHours}) onSaved;
   final Future<void> Function()? onDelete;
 
   const _EditProductSheet({
@@ -3841,6 +3855,8 @@ class _EditProductSheetState extends State<_EditProductSheet>
   late final TextEditingController _costCtrl;
   late final TextEditingController _catCtrl;
   late final TextEditingController _minStockCtrl;
+  late final TextEditingController _parStockCtrl;
+  late final TextEditingController _shelfLifeHoursCtrl;
   late String _selectedUnit;
   late bool _hasConversion;
   late final TextEditingController _conversionRateCtrl;
@@ -3878,7 +3894,7 @@ class _EditProductSheetState extends State<_EditProductSheet>
   static const _kRed    = Color(0xFFC62828);
   static const _kGreen  = Color(0xFF2E7D32);
 
-  static const _cats  = ['Đồ ăn','Đồ uống','Tráng miệng','Combo','Nguyên liệu','Khác'];
+  static const _cats  = ['Đồ ăn','Đồ uống','Tráng miệng','Combo','Nguyên liệu','Bán thành phẩm','Khác'];
   static const _units = ['phần','ly','tô','cái','hộp','lon','chai','gói','kg','g','ml','lít'];
   static const _toppingUnits = ['viên','phần','ml','g','muỗng','thìa'];
 
@@ -3895,10 +3911,25 @@ class _EditProductSheetState extends State<_EditProductSheet>
     _costCtrl      = TextEditingController(
         text: p != null && p.costPrice > 0
             ? p.costPrice.toStringAsFixed(0) : '');
-    _catCtrl       = TextEditingController(text: p?.category ?? '');
+    _catCtrl       = TextEditingController(
+        text: (p?.category != null && p!.category!.isNotEmpty)
+            ? p.category!
+            : (p?.productType == 'semi_finished'
+                ? 'Bán thành phẩm'
+                : p?.productType == 'ingredient'
+                    ? 'Nguyên liệu'
+                    : ''));
     _minStockCtrl  = TextEditingController(
         text: p != null && p.minStock > 0
             ? p.minStock.toStringAsFixed(0) : '');
+    _parStockCtrl  = TextEditingController(
+        text: p != null && p.parStock > 0
+            ? (p.parStock % 1 == 0 ? p.parStock.toInt().toString() : p.parStock.toString())
+            : '');
+    _shelfLifeHoursCtrl = TextEditingController(
+        text: (p?.shelfLifeHours != null && p!.shelfLifeHours! > 0)
+            ? p.shelfLifeHours!.toString()
+            : '');
     _selectedUnit  = p?.unit ?? 'phần';
     _isTopping     = p?.isTopping ?? false;
     _toppingUnit   = p?.toppingUnit ?? 'viên';
@@ -3917,7 +3948,7 @@ class _EditProductSheetState extends State<_EditProductSheet>
     }
     final existingCat = p?.category ?? '';
     if (existingCat.isNotEmpty &&
-        !const ['Đồ ăn','Đồ uống','Tráng miệng','Combo','Nguyên liệu','Topping','Khác'].contains(existingCat)) {
+        !const ['Đồ ăn','Đồ uống','Tráng miệng','Combo','Nguyên liệu','Bán thành phẩm','Topping','Khác'].contains(existingCat)) {
       initialCats.add(existingCat);
     }
     _customCats = initialCats.toList();
@@ -4096,6 +4127,7 @@ class _EditProductSheetState extends State<_EditProductSheet>
   void dispose() {
     _nameCtrl.dispose(); _priceCtrl.dispose(); _costCtrl.dispose();
     _catCtrl.dispose(); _minStockCtrl.dispose();
+    _parStockCtrl.dispose(); _shelfLifeHoursCtrl.dispose();
     _conversionRateCtrl.dispose();
     _tabCtrl?.dispose();
     super.dispose();
@@ -4257,9 +4289,10 @@ class _EditProductSheetState extends State<_EditProductSheet>
                       const SizedBox(height: 12),
 
                       // Giá bán + giá vốn
-                      // Nguyên liệu không cần giá bán (dùng nội bộ)
+                      // Nguyên liệu / Bán thành phẩm không cần giá bán (dùng nội bộ)
                       Builder(builder: (ctx) {
-                        final isIngredient = _catCtrl.text == 'Nguyên liệu';
+                        final isIngredient = _catCtrl.text == 'Nguyên liệu' ||
+                            _catCtrl.text == 'Bán thành phẩm';
                         return Row(children: [
                           Expanded(child: _PField(
                             ctrl: _priceCtrl,
@@ -4282,11 +4315,44 @@ class _EditProductSheetState extends State<_EditProductSheet>
                       }),
                       const SizedBox(height: 12),
 
-                      // Tồn kho tối thiểu
-                      _PField(ctrl: _minStockCtrl, label: 'Tồn tối thiểu (cảnh báo)',
-                        icon: Icons.warning_amber_rounded,
-                        color: const Color(0xFFE65100),
-                        keyboard: TextInputType.number),
+                      // Tồn kho tối thiểu + Mức tồn mục tiêu (Par) / HSD cho NL & BTP
+                      Builder(builder: (ctx) {
+                        final isKhoMaterial = _catCtrl.text == 'Nguyên liệu' ||
+                            _catCtrl.text == 'Bán thành phẩm';
+                        if (!isKhoMaterial) {
+                          return _PField(ctrl: _minStockCtrl, label: 'Tồn tối thiểu (cảnh báo)',
+                            icon: Icons.warning_amber_rounded,
+                            color: const Color(0xFFE65100),
+                            keyboard: TextInputType.number);
+                        }
+                        return Column(children: [
+                          Row(children: [
+                            Expanded(child: _PField(
+                              ctrl: _minStockCtrl,
+                              label: 'Tồn tối thiểu',
+                              icon: Icons.warning_amber_rounded,
+                              color: const Color(0xFFE65100),
+                              keyboard: const TextInputType.numberWithOptions(decimal: true),
+                            )),
+                            const SizedBox(width: 10),
+                            Expanded(child: _PField(
+                              ctrl: _parStockCtrl,
+                              label: 'Tồn mục tiêu (Par)',
+                              icon: Icons.trending_up_rounded,
+                              color: _kNavy,
+                              keyboard: const TextInputType.numberWithOptions(decimal: true),
+                            )),
+                          ]),
+                          const SizedBox(height: 10),
+                          _PField(
+                            ctrl: _shelfLifeHoursCtrl,
+                            label: 'Hạn dùng mặc định (giờ, tuỳ chọn)',
+                            icon: Icons.schedule_rounded,
+                            color: _kMuted,
+                            keyboard: TextInputType.number,
+                          ),
+                        ]);
+                      }),
                       const SizedBox(height: 12),
 
                       // Bộ phận chế biến (Station Code)
@@ -4331,7 +4397,7 @@ class _EditProductSheetState extends State<_EditProductSheet>
                       const SizedBox(height: 8),
                       Wrap(spacing: 8, runSpacing: 8, children: [
                         // Chips chuẩn (không có "Khác")
-                        ...['Đồ ăn','Đồ uống','Tráng miệng','Combo','Nguyên liệu'].map((c) {
+                        ...['Đồ ăn','Đồ uống','Tráng miệng','Combo','Nguyên liệu','Bán thành phẩm'].map((c) {
                           final sel = _catCtrl.text == c;
                           return GestureDetector(
                             onTap: () => setState(() {
@@ -4873,9 +4939,11 @@ class _EditProductSheetState extends State<_EditProductSheet>
       final price = double.tryParse(_priceCtrl.text.replaceAll(',','')) ?? 0;
       final cost  = double.tryParse(_costCtrl.text.replaceAll(',','')) ?? 0;
       final min   = double.tryParse(_minStockCtrl.text) ?? 0;
+      final par   = double.tryParse(_parStockCtrl.text.trim()) ?? 0;
+      final shelfHours = int.tryParse(_shelfLifeHoursCtrl.text.trim());
       final selectedCat = _catCtrl.text.trim();
       if (selectedCat.isNotEmpty &&
-          !const ['Đồ ăn','Đồ uống','Tráng miệng','Combo','Nguyên liệu','Topping','Khác'].contains(selectedCat)) {
+          !const ['Đồ ăn','Đồ uống','Tráng miệng','Combo','Nguyên liệu','Bán thành phẩm','Topping','Khác'].contains(selectedCat)) {
         if (!_customCats.contains(selectedCat)) {
           _customCats.add(selectedCat);
         }
@@ -4891,7 +4959,9 @@ class _EditProductSheetState extends State<_EditProductSheet>
         toppingUnit: _toppingUnit,
         stationCode: _selectedStationCode,
         conversionRate: convRate,
-        conversionUnit: convUnit);
+        conversionUnit: convUnit,
+        parStock: par,
+        shelfLifeHours: shelfHours);
       if (mounted) setState(() => _saving = false);
     } catch (e) {
       setState(() { _saving = false; _imageError = 'Lỗi lưu: $e'; }); // FIX: message rõ ràng hơn
