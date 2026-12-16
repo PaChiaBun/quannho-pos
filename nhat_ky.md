@@ -6,7 +6,7 @@
 
 ## Mục lục nhật ký theo tháng
 
-- **Tháng 12/2026 (hiện tại):** [`.docs/nhat-ky/2026-12.md`](.docs/nhat-ky/2026-12.md) — Phát hành 1.0.9+39, Boom lần 267–268, vá 3 lỗi log, nhân viên nhiều quán, nâng cấp Báo cáo Doanh thu & Tính giờ, video tiếp thị.
+- **Tháng 12/2026 (hiện tại):** [`.docs/nhat-ky/2026-12.md`](.docs/nhat-ky/2026-12.md) — Phát hành 1.0.9+39 → **1.0.10+40 trọn bộ đa nền tảng (App Store, Google Play, APK, Windows, Web `/pos`)**, Kho Chuyên Nghiệp v2, báo cáo tiền công & sửa ca minh bạch, cấu hình lương thống nhất & chia ca F&B, chấm công tự cắt ca, nâng cấp `/admin`, in tiền thối & VAT, tối ưu tốc độ Order/Bếp, Boom lần 267–269.
 - **Tháng 11/2026:** [`.docs/nhat-ky/2026-11.md`](.docs/nhat-ky/2026-11.md) — Module Các hoạt động tính giờ (đợt 1–8), dải báo mất mạng, Phiếu bếp, Boom 214–256, `/admin` tăng trưởng đợt 1–2, phát hành 1.0.6–1.0.8.
 - **Tháng 10/2026:** [`.docs/nhat-ky/2026-10.md`](.docs/nhat-ky/2026-10.md) — `/admin` v1–v2, cổng thu phí đợt A, hỗ trợ chủ quán, đổi tên AI Boom, QR đơn giản & chống phá 3 lớp, chuỗi cửa hàng, Sunmi V3.
 - **Tháng 09/2026:** [`.docs/nhat-ky/2026-09.md`](.docs/nhat-ky/2026-09.md) — Lớp học AI Boom trên BunServer, kiểm duyệt dataset, phân quyền & QC đối kháng.
